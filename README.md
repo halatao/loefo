@@ -1,9 +1,9 @@
 ![Loefo — tools for agents to use your browser and desktop](assets/readme-banner.svg)
 
 <p align="center">
-  <a href="https://github.com/halatao/tabora-browser/actions/workflows/ci.yml"><img src="https://github.com/halatao/tabora-browser/actions/workflows/ci.yml/badge.svg" alt="Browser checks on Windows"></a>
+  <a href="https://github.com/halatao/loefo/actions/workflows/ci.yml"><img src="https://github.com/halatao/loefo/actions/workflows/ci.yml/badge.svg" alt="Browser checks on Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b9e0cd?labelColor=101c19" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/platform-Windows-92afa1?labelColor=101c19" alt="Platform: Windows">
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-92afa1?labelColor=101c19" alt="Browser on Windows, Desktop on Linux">
   <img src="https://img.shields.io/badge/status-preview-e7b477?labelColor=101c19" alt="Status: preview">
 </p>
 
@@ -22,7 +22,11 @@ Loefo gives an agent tools to work in a browser or desktop session you already h
 | Module | Availability | What it controls |
 | --- | --- | --- |
 | **Loefo Browser** | Windows preview | A Chrome or Edge profile. An optional managed Chromium profile is also available. |
-| **Loefo Desktop** | Planned for Linux | Applications in the user's graphical session. |
+| **[Loefo Desktop](docs/desktop.md)** | Linux x86_64 preview, X11 | Applications in the existing desktop session. |
+
+## Loefo Desktop
+
+Download the Linux x64 archive, extract it, and run `./install.sh codex` or `./install.sh claude`. From a terminal in the graphical session, run `~/.local/bin/loefo-desktop allow` and reconnect the client. The archive includes the runtime, driver and skill. [Desktop installation and controls](docs/desktop.md)
 
 ## Loefo Browser
 
@@ -48,7 +52,7 @@ Coverage depends on the page and operation. See the [capability matrix](docs/cap
 
 **Source installation:** Windows 10/11, Git and Node.js **22.13+**. No administrator rights required. Keep the checkout in a permanent directory.
 
-**Standalone preview.** Windows x64 ZIP packages include their own runtime. Download the Windows x64 ZIP from [preview releases](https://github.com/halatao/tabora-browser/releases). The package verifies signed release manifests with its embedded Ed25519 public key. If the ZIP predates Loefo and contains only `tabora.exe`, use that filename in the command below. See [packaged installation and updates](docs/distribution.md).
+**Standalone preview.** Windows x64 ZIP packages include their own runtime. Download the Windows x64 ZIP from [preview releases](https://github.com/halatao/loefo/releases). The package verifies signed release manifests with its embedded Ed25519 public key. If the ZIP predates Loefo and contains only `tabora.exe`, use that filename in the command below. See [packaged installation and updates](docs/distribution.md).
 
 Download the Windows x64 ZIP, extract it and run this from the extracted folder to receive future preview updates automatically:
 
@@ -61,7 +65,7 @@ In your Chrome/Edge profile, enable Developer mode and use **Load unpacked** onc
 ### Source installation for your existing Chrome or Edge profile
 
 ```powershell
-git clone https://github.com/halatao/tabora-browser.git loefo
+git clone https://github.com/halatao/loefo.git loefo
 cd loefo
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Client auto
 ```

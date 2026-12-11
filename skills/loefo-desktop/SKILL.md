@@ -1,0 +1,12 @@
+---
+name: loefo-desktop
+description: Use Loefo Desktop MCP to read and operate applications in a user's authorized Linux X11 session, including editors, spreadsheets and controls that require clicking an image.
+---
+
+Start with `desktop_status`. If permission is paused or revoked, let the user enable access with `loefo-desktop allow` in the intended desktop session. The user can pause or revoke access from a terminal while an agent is connected.
+
+Use `desktop_windows` to identify the window by its title and application. Observe it before acting. Prefer the accessibility tree when the target has a role, label or editable value. Pass the current window and observation IDs when writing. Check the returned state for the requested result. If a timeout, focus change or stale observation leaves the result uncertain, read the window again before deciding whether another action is needed.
+
+For a control visible only in an image, request a window screenshot or a crop. Use coordinates from that returned image with its own observation ID. To let the user enter a password or handle a private dialog, call `desktop_handoff` before the private step and wait for the user to resume. After resuming, observe the target again.
+
+If Loefo Browser is also available on the target machine, use `browser_*` for a connected web page and `desktop_*` for native applications or system dialogs. Before switching, match the visible window, profile and tab to the user's target. If either target cannot be identified, ask which window to use.

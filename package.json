@@ -1,6 +1,6 @@
 {
   "name": "loefo",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "private": true,
   "type": "module",
   "engines": {
@@ -40,11 +40,13 @@
     "test:capture": "node tests/capture-guard-browser.mjs",
     "test:workflow": "node --import tsx tests/workflow-browser.mjs",
     "test:auth": "node --import tsx tests/auth-browser.mjs",
-    "test:webmcp": "node tests/webmcp-native.mjs"
+    "test:webmcp": "node tests/webmcp-native.mjs",
+    "build:desktop": "node desktop/build.mjs",
+    "test:desktop": "tsx --test desktop/tests/*.test.ts desktop/tests/*.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.285",
-    "@modelcontextprotocol/server": "2.2.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "@napi-rs/canvas": "1.0.10",
     "@openai/codex-sdk": "0.159.2",
     "@tesseract.js-data/eng": "1.0.0",
@@ -53,17 +55,19 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.2.0",
+    "@modelcontextprotocol/client": "2.5.0",
     "@types/chrome": "^0.1.0",
     "@types/node": "^22.0.0",
+    "@types/pngjs": "6.0.5",
     "esbuild": "^0.25.0",
     "playwright": "^1.55.0",
+    "pngjs": "7.0.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
     "tsx": "^4.20.0",
     "typescript": "7.0.2"
   },
-  "description": "Local browser control for AI agents: MCP, profile isolation and an optional encrypted vault.",
+  "description": "Local MCP tools for an existing browser or Linux desktop session.",
   "license": "MIT",
   "repository": {
     "type": "git",

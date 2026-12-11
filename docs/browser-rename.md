@@ -23,7 +23,7 @@ $oldNode = Join-Path $existingRoot ("versions/" + $config.current + "/runtime/no
 $staging = Join-Path $env:TEMP ("loefo-update-" + [guid]::NewGuid())
 $helper = "$staging.mjs"
 $releasePage = 'https://github.com/halatao/tabora-browser/releases/tag/preview-v0.6.6'
-Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/halatao/tabora-browser/preview-v0.6.6/scripts/distribution/manual-upgrade.mjs' -OutFile $helper
+Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/halatao/loefo/preview-v0.6.6/scripts/distribution/manual-upgrade.mjs' -OutFile $helper
 if ((Get-FileHash -Algorithm SHA256 $helper).Hash -ne 'A268B076C72A0E7BF3EBBC7B48AC8AA736E4892C156E01BB563DB8AC6DAA4487') { throw 'Upgrade helper hash mismatch' }
 $staged = & $oldNode $helper $existingRoot $releasePage $staging --allow-preview
 if ($LASTEXITCODE) { throw 'Release verification failed' }
@@ -44,7 +44,7 @@ Repeat the status command until it reports `mcp_restart_required`. If it reports
 | Unpacked and Store extension identities, stored profile/session keys, vault data and local broker identifiers | An update must reconnect to the same installation. Changing its keys or identity can strand the existing profile, permissions or encrypted data. The two [extension IDs](../extension-identities.json) have separate storage. |
 | Browser injection symbols `__taboraOperation`, `__taboraSensor`, `__taboraFileTransfer`, `__taboraSiteAbort`, `__taboraFrameListener`, and the frame message `taboraFrameGeometry` | The worker and scripts already injected in open tabs use these keys to revoke prior observers, cancel pending actions and exchange frame coordinates. |
 | MCP `taboraNotice` field, old server/command names and `TABORA_*` environment aliases | Existing configurations and callers can retain their launch, data-directory, file-root and notice handling behavior. Current configuration examples use `LOEFO_*`. |
-| Original GitHub slug, release asset names and signing configuration | The 0.6.6 bridge uses the original repository and archive names so that older updaters can verify it. The planned 0.6.7 cutover uses the Loefo repository and archive names. The same release key, extension keys and release sequence are used across the rename. |
+| Original GitHub slug, release asset names and signing configuration | The 0.6.6 bridge uses the original repository and archive names so that older updaters can verify it. Version 0.6.7 uses the Loefo repository and archive names. The same release key, extension keys and release sequence are used across the rename. |
 | Historical evidence | Dated reports and benchmark data record the version and product actually evaluated. The evidence summarizer retains its input keys. The Store submission and signing-readiness record retain their submitted names, original URLs and artifact hashes. Copyright attribution remains with the original contributors. |
 | Migration and compatibility fixtures | Windows upgrade, profile, MCP and release tests exercise old values as inputs. A clean-install test alone cannot protect existing users through the rename. |
 

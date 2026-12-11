@@ -1,8 +1,12 @@
-# Working on Loefo Browser
+# Working on Loefo
 
-Windows and Node.js >=22 are required. Read README.md before installing.
+Browser development uses Windows and Node.js 22.13+. Desktop development targets Linux x86_64 and X11. Its standalone release includes the runtime. Read README.md before installing.
 
-## Install for an authorized user
+## Linux desktop
+
+Use the bundled desktop skill and its independent user consent. Build with `npm run build:desktop` and test the release archive in a private X11 session with `bash tests/desktop-integration/smoke.sh PATH_TO_ARCHIVE`. Desktop uses its own stdio MCP process. [Linux installation](docs/desktop.md)
+
+## Install Browser for an authorized user
 
 Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Managed -Client auto -Headless` from this checkout. The default extension has HTTP(S) access after browser installation consent; add `-AllowOrigin` to restrict a managed profile to the task’s sites. Omit `-Headless` for a visible browser. This registers a current-user native host, registers available Codex/Claude CLIs, and starts an isolated Chromium profile with the extension already loaded. No administrator permissions or API keys are needed for MCP browser control. Restart the MCP client after registration.
 

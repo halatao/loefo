@@ -11,6 +11,8 @@ on:
 permissions:
   contents: read
 jobs:
+  desktop:
+    uses: ./.github/workflows/desktop.yml
   package:
     runs-on: windows-latest
     environment: release
@@ -103,13 +105,14 @@ jobs:
           if-no-files-found: error
   publish:
     if: github.ref_type == 'tag'
-    needs: package
+    needs: [package, desktop]
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: write
       actions: read
     steps:
+      - uses: actions/checkout@v7.0.1
       - name: Require passing browser CI for this release tag
         env:
           GH_TOKEN: ${{ github.token }}
@@ -133,6 +136,24 @@ jobs:
         with:
           name: loefo-windows-x64
           path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: loefo-desktop-linux-x64
+          path: release
+      - name: Sign the verified Linux release checksum
+        env:
+          LOEFO_RELEASE_PRIVATE_KEY: ${{ secrets.LOEFO_RELEASE_PRIVATE_KEY || secrets.TABORA_RELEASE_PRIVATE_KEY }}
+        run: |
+          (cd release && sha256sum --check SHA256SUMS-linux)
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import { sign, verify } from 'node:crypto';
+          const bytes = fs.readFileSync('release/SHA256SUMS-linux');
+          const signature = sign(null, bytes, process.env.LOEFO_RELEASE_PRIVATE_KEY);
+          const trust = JSON.parse(fs.readFileSync('release-trust.json'));
+          if (!trust.keys.some(key => verify(null, bytes, key.publicKey, signature))) throw Error('Linux signing key mismatch');
+          fs.writeFileSync('release/SHA256SUMS-linux.sig', signature);
+          JS
       - name: Publish complete tested asset set
         env:
           GH_TOKEN: ${{ github.token }}

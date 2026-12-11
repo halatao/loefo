@@ -28,7 +28,7 @@ advantage has been measured yet. The [full-run preparation status](../docs/bench
 Prerequisites: Windows 10/11, Git and Node.js 22.13 or newer. Install in a permanent, user-owned directory; MCP and native messaging use its absolute path. No administrator rights are needed.
 
 ```powershell
-git clone https://github.com/halatao/tabora-browser.git loefo
+git clone https://github.com/halatao/loefo.git loefo
 cd loefo
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Managed -Client auto
 ```

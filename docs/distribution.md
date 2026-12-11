@@ -16,7 +16,7 @@ Extract the complete Windows x64 ZIP into a temporary folder, then run:
 .\loefo.exe install --channel preview --auto-update
 ```
 
-Packages predating the rename contain `tabora.exe`. Run that executable with the same arguments. In the 0.6.6 bridge the ZIP filenames also retain the previous prefix for installed updaters. The planned 0.6.7 cutover switches release filenames to `loefo-*`. [Rename and compatibility](browser-rename.md)
+Packages predating the rename contain `tabora.exe`. Run that executable with the same arguments. In the 0.6.6 bridge the ZIP filenames also retain the previous prefix for installed updaters. Version 0.6.7 switches release filenames to `loefo-*`. [Rename and compatibility](browser-rename.md)
 
 Git, npm and a system Node installation are not needed. This command explicitly opts into signed preview updates and automatic installation between tasks. Use `--channel stable` for stable-only releases; preview releases are not published as GitHub's stable latest release. Omitting `--auto-update` selects notifications only. Effective remote availability also requires a configured public release key. SDK authentication is separate; MCP browser control needs no paid model call.
 
