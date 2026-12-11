@@ -1,0 +1,1 @@
+export function stageUpgrade(root:string,releasePage:string,staging:string,options?:{allowPreview?:boolean;request?:typeof fetch}):Promise<{payload:string;version:string;channel:string;existingChannel:string;existingPolicy:string}>;

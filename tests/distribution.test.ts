@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {mkdir,mkdtemp,writeFile,readFile,rm,lstat} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,readFile,rm,lstat,cp,copyFile} from 'node:fs/promises';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {MaintenanceGate,InstallationUpdates} from '../src/host/installation-updates.js';
 import {releaseManifest,download} from '../scripts/distribution/release.mjs';
+import {stageUpgrade} from '../scripts/distribution/manual-upgrade.mjs';
 import {confined} from '../scripts/distribution/files.mjs';
 import {atomicJson} from '../scripts/distribution/files.mjs';
 import {cleanupInstallation} from '../scripts/distribution/cleanup.mjs';
@@ -107,6 +108,23 @@ for(const channel of ['stable','preview'] as const)test(`${channel} staging veri
     assert.equal((await new InstallationUpdates(root,request).status(job.updateId)).status,'staged');
     const journal=path.join(state,'updates',job.updateId,'journal.json'),staged=JSON.parse(await readFile(journal,'utf8'));
     const initial=JSON.parse(await readFile(path.join(root,'installation.json'),'utf8'));
+    await cp('scripts/distribution',path.join(old,'scripts/distribution'),{recursive:true});
+    await copyFile('scripts/state-directory.mjs',path.join(old,'scripts/state-directory.mjs'));
+    await atomicJson(path.join(old,'release-trust.json'),{schema:1,...trust});
+    const artifactName=(channel==='preview'?'tabora':'loefo')+'-0.6.0-windows-x64.zip';
+    const manualSigned=signed({...manifest,artifacts:[{...manifest.artifacts[0],name:artifactName,url:repository+'/releases/download/'+tag+'/'+artifactName}]});
+    const fetchArchive=(badSignature=false,badArchive=false):typeof fetch=>async url=>new Response(String(url).endsWith('.sig')?(badSignature?Buffer.alloc(64):manualSigned.signature):String(url).endsWith('.json')?manualSigned.bytes:badArchive?Buffer.alloc(zipBytes.length):zipBytes);
+    const page=repository+'/releases/tag/'+tag;
+    await assert.rejects(stageUpgrade(root,page,path.join(directory,'bad-sign'),{request:fetchArchive(true)}),/signature_invalid/);
+    await assert.rejects(stageUpgrade(root,page,path.join(directory,'bad-file'),{request:fetchArchive(false,true)}),/integrity/);
+    if(channel==='preview'){
+      await atomicJson(path.join(root,'installation.json'),{...initial,channel:'stable'});
+      await assert.rejects(stageUpgrade(root,page,path.join(directory,'needs-consent'),{request:fetchArchive()}),/explicit_opt_in/);
+    }
+    const manual=await stageUpgrade(root,page,path.join(directory,'direct-upgrade'),{allowPreview:channel==='preview',request:fetchArchive()});
+    assert.equal(manual.version,'0.6.0');assert.equal(manual.existingChannel,'stable');assert.equal(manual.existingPolicy,initial.policy);
+    assert.deepEqual(await readFile(path.join(manual.payload,'tabora.exe')),Buffer.from('fixture'));
+    await atomicJson(path.join(root,'installation.json'),initial);
     await atomicJson(path.join(root,'installation.json'),{...initial,channel:'stable'});
     await atomicJson(journal,{...staged,manifest:{...staged.manifest,channel:'preview'}});await assert.rejects(service.apply(job.updateId,job.ticket),/release_channel_changed/);await atomicJson(journal,staged);await atomicJson(path.join(root,'installation.json'),initial);
     const configuration=JSON.parse(await readFile(path.join(root,'installation.json'),'utf8')),newId='0.5.7-'+ 'd'.repeat(16);
