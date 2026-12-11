@@ -29,8 +29,14 @@ jobs:
       - run: bash desktop/package.sh
       - name: Install X11 test applications
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils openbox dbus-x11 at-spi2-core libatk-adaptor libglib2.0-bin gsettings-desktop-schemas dconf-service wmctrl xdotool gir1.2-gtk-3.0 python3-gi python3-gi-cairo
+          sources="$RUNNER_TEMP/loefo-ubuntu.list"
+          printf '%s\n' \
+            'deb https://archive.ubuntu.com/ubuntu noble main universe' \
+            'deb https://archive.ubuntu.com/ubuntu noble-updates main universe' \
+            'deb https://security.ubuntu.com/ubuntu noble-security main universe' > "$sources"
+          apt_options=(-o "Dir::Etc::sourcelist=$sources" -o 'Dir::Etc::sourceparts=-' -o 'Acquire::Retries=3')
+          sudo apt-get "${apt_options[@]}" update -qq
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends xvfb xauth x11-utils openbox dbus-x11 at-spi2-core libatk-adaptor libglib2.0-bin gsettings-desktop-schemas dconf-service wmctrl xdotool gir1.2-gtk-3.0 python3-gi python3-gi-cairo
       - name: Exercise the released archive in a private X11 session
         run: bash tests/desktop-integration/smoke.sh "$PWD"/release/loefo-desktop-*-linux-x64.tar.gz
       - uses: actions/upload-artifact@v4
