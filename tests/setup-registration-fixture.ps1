@@ -1,5 +1,6 @@
 param([Parameter(Mandatory=$true)] [string]$Directory)
 $ErrorActionPreference = 'Stop'
+$Directory = [IO.Path]::GetFullPath($Directory)
 $root = Join-Path $Directory 'Install with spaces'
 $env:LOEFO_INSTALL_ROOT = $root
 $env:LOEFO_MIGRATE_FROM = ''

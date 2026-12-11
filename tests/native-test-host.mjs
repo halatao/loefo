@@ -15,6 +15,6 @@ export function requireSourceTestNativeHost(root=path.resolve(import.meta.dirnam
     const registration=output.match(/REG_SZ\s+([^\r\n]+)/)?.[1]?.trim();
     // Check the registered path before reading any manifest outside the checkout.
     validateTestNativeHost(registration,{name:'com.tabora.browser',path:path.join(root,'dist/native-host/host.cmd')},root,process.env.LOEFO_INSTALL_ROOT ?? process.env.TABORA_INSTALL_ROOT);
-    validateTestNativeHost(registration,JSON.parse(readFileSync(registration,'utf8')),root,process.env.TABORA_INSTALL_ROOT);
+    validateTestNativeHost(registration,JSON.parse(readFileSync(registration,'utf8')),root,process.env.LOEFO_INSTALL_ROOT ?? process.env.TABORA_INSTALL_ROOT);
   }
 }
