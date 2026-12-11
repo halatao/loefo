@@ -40,6 +40,8 @@ Repeat the status command until it reports `mcp_restart_required`. If it reports
 
 The original published 0.6.4 updater downloaded and verified the signed 0.6.6 preview before the repository rename. The isolated Windows installation retained its profile ID, custom host permissions, update settings and data directory. Both launcher names reached the upgraded MCP host. The original DPAPI-protected vault reopened and returned the synthetic credential bound to the fixture origin. A separate forced failure after version activation restored the previous program, scoped extension and MCP connection. [Signed bridge release](https://github.com/halatao/loefo/releases/tag/preview-v0.6.6) · [Windows release checks](https://github.com/halatao/loefo/actions/runs/48829698980)
 
+The signed public 0.6.7 preview was then tested through both upgrade paths. The 0.6.6 bridge verified release sequence 7 and updated the same installation. Its previous version, profile, scoped host permissions, update policy and DPAPI vault entry remained usable. A separate original 0.6.4 installation used the pinned manual helper and its installed trust key to verify and apply 0.6.7 directly. It retained its document, installation ID, stable channel and disabled update policy. [Published 0.6.7](https://github.com/halatao/loefo/releases/tag/preview-v0.6.7) · [Release checks](https://github.com/halatao/loefo/actions/runs/48837186989)
+
 ## References retained for compatibility
 
 | Where the former name occurs | Why it remains |

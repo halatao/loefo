@@ -58,6 +58,8 @@ The release installer, local allow, handoff, revoke, stale-observation rejection
 
 A separate run used a visible nested X.Org 1280 × 900 Xephyr/Openbox session displayed through WSLg on Ubuntu under UID 1000. The same revised archive passed the Czech file, 1,240,888-byte image, crop click, handoff, revoke and uninstall checks there. The native WSLg session reported that its Wayland session was unsupported.
 
+The public archive had SHA-256 `31851ce22fe407eb83866801f49424267bd01229f6636dd68fe2e35ec93d9743`. Its Ed25519 checksum signature verified using the repository release key. An unpacked comparison with the final benchmark candidate found identical driver, runtime, MCP bundle, skill, installer and file modes. Only the line endings of the top-level license differed. The published archive passed the visible Xephyr test under UID 1000, including the focused-window read, 1,240,888-byte image and crop click. The UTF-8 test document survived uninstall. [Published 0.6.7 preview](https://github.com/halatao/loefo/releases/tag/preview-v0.6.7)
+
 Using the installed Linux registrations, Codex CLI 0.174.0-alpha.17 connected to the active X11 session, saved Czech text in Mousepad, and received a 1,938,893-byte PNG. Claude Code 2.1.333 also obtained the active window list through its installed registration. Separate hosted acceptance runs required Codex and Claude to read a fixture-only marker, type a Czech response, save and reread it. Independent file checks confirmed 42 UTF-8 bytes for Codex and 37 for Claude. That Claude acceptance run used `claude-opus-5-5`. The performance cohort used Sonnet throughout.
 
 ## Repeating the agent comparison
