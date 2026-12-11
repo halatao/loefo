@@ -1,6 +1,6 @@
 # Desktop release smoke test
 
-Run this test from the repository root as an ordinary Linux user. It exercises the Linux x64 release archive through its installer and public stdio MCP interface. It starts a private X11 display, a session D-Bus, an Openbox window manager and two GTK fixtures in a temporary home. The runner needs Node.js 22 or newer and these Ubuntu 24.04 packages.
+Run this test from the repository root as a dedicated, unprivileged Linux test user. Uninstall revokes all desktop grants for that Unix user. It exercises the Linux x64 release archive through its installer and public stdio MCP interface. It starts a private X11 display, a session D-Bus, an Openbox window manager and two GTK fixtures in a temporary home. The runner needs Node.js 22 or newer and these Ubuntu 24.04 packages.
 
 ```sh
 sudo apt-get install xvfb xauth openbox dbus-x11 at-spi2-core libglib2.0-bin \

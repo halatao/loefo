@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 022
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
 [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]] || { echo 'Packaging requires Linux x86_64.' >&2; exit 1; }
@@ -38,7 +39,8 @@ install -m 644 desktop/install.mjs dist/desktop/cli.mjs "$pkg/lib/"
 install -m 644 LICENSE "$pkg/LICENSE"
 install -m 644 "$cache/computer-use-linux-LICENSE" "$pkg/licenses/computer-use-linux.txt"
 install -m 644 dist/desktop/THIRD-PARTY-NOTICES.txt "$pkg/licenses/"
-cp -R skills/loefo-desktop "$pkg/skills/"
+install -d -m 755 "$pkg/skills/loefo-desktop"
+install -m 644 skills/loefo-desktop/SKILL.md "$pkg/skills/loefo-desktop/"
 printf '{"name":"loefo-desktop","version":"%s","type":"module"}\n' "$version" > "$pkg/package.json"
 tar --sort=name --numeric-owner --owner=0 --group=0 --mtime='@0' -czf "$out/$name.tar.gz.tmp" -C "$work" "$name"
 mv "$out/$name.tar.gz.tmp" "$out/$name.tar.gz"

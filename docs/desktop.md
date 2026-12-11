@@ -21,7 +21,7 @@ tar -xzf loefo-desktop-0.6.7-linux-x64.tar.gz &&
 ./loefo-desktop-0.6.7-linux-x64/install.sh codex
 ```
 
-Choose `claude`, `both` or `none` in place of `codex` as needed. The selected client CLI must be installed. The installer places a launcher at `~/.local/bin/loefo-desktop` and the selected client discovers the `loefo-desktop` skill. For a manually configured MCP client, choose stdio, set the command to the **absolute path** of that launcher and supply the single argument `mcp`. Restart the client from the same graphical session so it inherits the correct display and user D-Bus environment.
+Choose `claude`, `both` or `none` in place of `codex` as needed. The selected client CLI must be installed. The installer places a launcher at `~/.local/bin/loefo-desktop` and the selected client discovers the `loefo-desktop` skill. For a manually configured MCP client, choose stdio, set the command to the **absolute path** of that launcher and supply the single argument `mcp`. Restart the client from the same graphical session. For Codex, the installer registers the X11 and D-Bus environment variable names for forwarding at launch. Claude Code inherits them from its terminal.
 
 ## Allow and take over
 

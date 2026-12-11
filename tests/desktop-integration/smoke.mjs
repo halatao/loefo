@@ -62,7 +62,11 @@ try {
   const edit = data(await call('desktop_type', { windowId: editor.id, observationId: started.observationId, elementIndex: entry.index, text: sentence }));
   assert(edit.elements.some(e => e.text === sentence), 'the edit must be visible in the GTK accessibility tree');
   assert((await call('desktop_key', { windowId: editor.id, observationId: started.observationId, key: 'Ctrl+s' })).isError);
-  data(await call('desktop_key', { windowId: editor.id, observationId: edit.observationId, key: 'Ctrl+s' }));
+  const newline = await call('desktop_type', { windowId: editor.id, observationId: edit.observationId, text: '\n' });
+  assert(newline.isError);
+  assert.equal(JSON.parse(newline.content[0].text).code, 'use_separate_key_for_control_character');
+  const cursor = data(await call('desktop_key', { windowId: editor.id, observationId: edit.observationId, key: 'Home' }));
+  data(await call('desktop_sequence', { windowId: editor.id, observationId: cursor.observationId, steps: [{ key: 'End' }, { key: 'Ctrl+s' }] }));
   assert.equal(await readFile(path.join(directory, 'document.txt'), 'utf8'), sentence);
 
   const full = await call('desktop_screenshot', { windowId: visual.id, focus: true, format: 'png' });

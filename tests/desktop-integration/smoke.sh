@@ -5,6 +5,11 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ ${1:-} != --session ]]; then
   [[ $# == 1 ]] || { echo "Usage: bash smoke.sh path/to/loefo-desktop.tar.gz" >&2; exit 2; }
   [[ $(id -u) != 0 ]] || { echo "Run the desktop smoke test as an ordinary user." >&2; exit 2; }
+  uid=$(id -u)
+  if compgen -G "/tmp/loefo-desktop-$uid/*.json" >/dev/null || compgen -G "/run/user/$uid/loefo-desktop-$uid/*.json" >/dev/null; then
+    echo "Use a dedicated test user. Uninstall revokes all desktop grants for the user's UID." >&2
+    exit 2
+  fi
   command -v xprop >/dev/null || { echo 'Install x11-utils for X11 focus verification.' >&2; exit 2; }
   archive=$(realpath -- "$1")
   temp=$(mktemp -d)

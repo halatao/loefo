@@ -14,7 +14,7 @@ Loefo is the framework name. **Loefo Browser** is the existing browser module, f
 
 If the original updater cannot reach the renamed repository, use the public release key already present in the installed copy. Finish active browser tasks. If you narrowed permissions in `extension-unpacked/manifest.json`, temporarily disable that extension in Chrome before updating from 0.6.4 and re-enable it after the installation reports success. The old updater reloads extension files before its health check.
 
-The commands below stage the signed **0.6.6 preview** using the original installation's Node. Choose the root containing your existing `installation.json`. To stage a later release, set `$releasePage` to that exact published Loefo release page. For a stable release, omit `--allow-preview`. On a stable-only installation this option authorizes the selected preview once. The existing update policy and channel are retained.
+The commands below stage the signed **0.6.7 preview** using the original installation's Node. Choose the root containing your existing `installation.json`. To stage a later release, set `$releasePage` to that exact published Loefo release page. For a stable release, omit `--allow-preview`. On a stable-only installation this option authorizes the selected preview once. The existing update policy and channel are retained.
 
 ```powershell
 $existingRoot = Join-Path $env:LOCALAPPDATA 'Programs/TaboraBrowser'
@@ -22,7 +22,7 @@ $config = Get-Content -Raw (Join-Path $existingRoot 'installation.json') | Conve
 $oldNode = Join-Path $existingRoot ("versions/" + $config.current + "/runtime/node.exe")
 $staging = Join-Path $env:TEMP ("loefo-update-" + [guid]::NewGuid())
 $helper = "$staging.mjs"
-$releasePage = 'https://github.com/halatao/tabora-browser/releases/tag/preview-v0.6.6'
+$releasePage = 'https://github.com/halatao/loefo/releases/tag/preview-v0.6.7'
 Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/halatao/loefo/preview-v0.6.6/scripts/distribution/manual-upgrade.mjs' -OutFile $helper
 if ((Get-FileHash -Algorithm SHA256 $helper).Hash -ne 'A268B076C72A0E7BF3EBBC7B48AC8AA736E4892C156E01BB563DB8AC6DAA4487') { throw 'Upgrade helper hash mismatch' }
 $staged = & $oldNode $helper $existingRoot $releasePage $staging --allow-preview
