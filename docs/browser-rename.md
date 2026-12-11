@@ -36,6 +36,10 @@ $update = $result | ConvertFrom-Json
 
 Repeat the status command until it reports `mcp_restart_required`. If it reports `rolled_back` or `recovery_required`, follow the returned instructions. Re-enable the extension, reconnect the MCP client and run `doctor --require-profile` from the existing launcher. Keep the staging directory until the update and health check finish.
 
+## Verified Windows upgrade
+
+The original published 0.6.4 updater downloaded and verified the signed 0.6.6 preview before the repository rename. The isolated Windows installation retained its profile ID, custom host permissions, update settings and data directory. Both launcher names reached the upgraded MCP host. The original DPAPI-protected vault reopened and returned the synthetic credential bound to the fixture origin. A separate forced failure after version activation restored the previous program, scoped extension and MCP connection. [Signed bridge release](https://github.com/halatao/loefo/releases/tag/preview-v0.6.6) · [Windows release checks](https://github.com/halatao/loefo/actions/runs/48829698980)
+
 ## References retained for compatibility
 
 | Where the former name occurs | Why it remains |

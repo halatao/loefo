@@ -26,7 +26,7 @@ Loefo gives an agent tools to work in a browser or desktop session you already h
 
 ## Loefo Desktop
 
-Download the Linux x64 archive, extract it, and run `./install.sh codex` or `./install.sh claude`. From a terminal in the graphical session, run `~/.local/bin/loefo-desktop allow` and reconnect the client. The archive includes the runtime, driver and skill. [Desktop installation and controls](docs/desktop.md)
+Download the Linux x64 archive, extract it, and run `./install.sh codex` or `./install.sh claude`. From a terminal in the graphical session, run `~/.local/bin/loefo-desktop allow` and reconnect the client. The archive includes the runtime, driver and skill. [Desktop installation and controls](docs/desktop.md) · [Measured Linux performance](docs/benchmarks/desktop-linux.md)
 
 ## Loefo Browser
 
