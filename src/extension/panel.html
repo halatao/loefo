@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tabora Browser</title><link rel="stylesheet" href="panel.css"></head>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loefo Browser</title><link rel="stylesheet" href="panel.css"></head>
 <body><div class="app">
-<header><div class="brand"><span class="brand-icon" aria-hidden="true">↗</span><h1>Tabora</h1></div><button id="settings-toggle" class="quiet tools-only" aria-expanded="false" aria-controls="settings">Nastavení</button></header>
+<header><div class="brand"><span class="brand-icon" aria-hidden="true">↗</span><h1>Loefo</h1></div><button id="settings-toggle" class="quiet tools-only" aria-expanded="false" aria-controls="settings">Nastavení</button></header>
 <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection">Připojuji lokální host…</span><button id="refresh" class="quiet" aria-label="Obnovit spojení">Obnovit</button></div>
 <p id="profile-label" class="profile-label">Profil prohlížeče</p><div id="notice" role="status" aria-live="polite" hidden></div>
 <section id="connection-setup" class="surface" aria-label="Dokončení připojení" hidden>
@@ -33,7 +33,7 @@
     <label for="workflow-file">Předat připravené přílohy</label><select id="workflow-file"><option value="">Bez přílohy</option></select>
     <label for="workflow-success">Kde ověřit dokončení</label><select id="workflow-success"><option value="">Nejdřív načti stránku</option></select>
     <label for="workflow-confirmation">Text potvrzení na stránce</label><input id="workflow-confirmation" type="text" maxlength="2000" placeholder="Například: Kontakt byl vytvořen">
-    <p class="hint">Hodnoty a přílohy zadáváš ty. Model vybírá další krok; dokončení ověřuje Tabora na stránce. Hesla patří do vaultu nebo ručního přihlášení.</p>
+    <p class="hint">Hodnoty a přílohy zadáváš ty. Model vybírá další krok; dokončení ověřuje Loefo na stránce. Hesla patří do vaultu nebo ručního přihlášení.</p>
   </div>
   <button id="run-start" class="primary when-idle">Spustit úlohu</button><div id="run-output" role="status" aria-live="polite" hidden></div><button id="run-resume" class="secondary when-idle" hidden>Ruční krok dokončen · obnovit připojení</button>
 </section>
@@ -56,5 +56,5 @@
 <section id="settings" class="tools-only" hidden><h2>Technické nástroje</h2><p id="profile-id" class="hint"></p><label class="check"><input id="mcp-enabled" type="checkbox" checked> Povolit přístup přes MCP</label>
 <div id="provider-settings" hidden><label for="provider-connection">Připojení poskytovatele</label><select id="provider-connection"></select><div id="provider-key-fields" hidden><label for="provider-key">API klíč do vaultu</label><input id="provider-key" type="password" autocomplete="new-password"><label for="provider-key-scope">Dostupnost klíče</label><select id="provider-key-scope"><option value="profile">Jen tento profil</option><option value="shared">Sdílený mezi profily</option></select><button id="save-provider-key" class="secondary">Uložit klíč</button></div></div>
 <details id="compare"><summary>Diagnostika a srovnání</summary><p class="hint">Test rozhodování nad posledním načteným stavem. Může spotřebovat API kredit.</p><label for="expected">Očekávaný cíl</label><select id="expected"><option value="">Bez hodnocení správnosti</option></select><label for="repetitions">Opakování</label><input id="repetitions" type="number" min="1" max="10" value="1"><div class="actions"><button id="benchmark" class="primary when-idle">Porovnat poskytovatele</button><button id="benchmark-stop" class="stop">Zastavit</button></div><p id="benchmark-state" class="hint">Zatím žádné výsledky.</p><div id="benchmark-cards"></div><button id="export-results" class="secondary" hidden>Stáhnout JSON</button></details></section>
-<footer>Tabora Browser <span id="app-version">Lokální připojení</span></footer>
+<footer>Loefo Browser <span id="app-version">Lokální připojení</span></footer>
 </div><script type="module" src="panel.js"></script></body></html>

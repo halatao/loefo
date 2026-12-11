@@ -2,7 +2,7 @@ import path from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
 import {mkdir, cp, copyFile, readFile, lstat, readdir, rename} from 'node:fs/promises';
 import {execFileSync, spawn} from 'node:child_process';
-import {readFileSync} from 'node:fs';
+import {readFileSync,constants} from 'node:fs';
 import {json, atomicJson, confined, plainDirectory,mapBounded,files} from './files.mjs';
 import {hashFile} from './release.mjs';
 import {compare} from './release.mjs';
@@ -13,7 +13,7 @@ export async function installation(root,{allowMissingVersion=false}={}) {
   root=await plainDirectory(root);
   const config=await json(path.join(root,'installation.json'));
   config.channel??='stable';if(!['stable','preview'].includes(config.channel))throw new Error('invalid_update_channel');
-  if(config.schema!==1||config.product!=='tabora-browser'||!/^[a-f0-9-]{36}$/.test(config.id)||!/^\d+\.\d+\.\d+-[a-f0-9]{16}$/.test(config.current)||!path.isAbsolute(config.stateDir)||!path.isAbsolute(config.requestedStateDir)||!['unpacked','store'].includes(config.installKind)||!['off','notify','idle-auto'].includes(config.policy)||!Number.isSafeInteger(config.sequence)||config.sequence<0||!/^[a-p]{32}$/.test(config.extensionId))throw new Error('invalid_installation');
+  if(config.schema!==1||!['tabora-browser','loefo'].includes(config.product)||!/^[a-f0-9-]{36}$/.test(config.id)||!/^\d+\.\d+\.\d+-[a-f0-9]{16}$/.test(config.current)||!path.isAbsolute(config.stateDir)||!path.isAbsolute(config.requestedStateDir)||!['unpacked','store'].includes(config.installKind)||!['off','notify','idle-auto'].includes(config.policy)||!Number.isSafeInteger(config.sequence)||config.sequence<0||!/^[a-p]{32}$/.test(config.extensionId))throw new Error('invalid_installation');
   const version=confined(root,'versions/'+config.current);if(!allowMissingVersion)await plainDirectory(version);
   return {root,config,version};
 }
@@ -25,12 +25,14 @@ async function repairProgram(payload,existing){
   await cp(payload,staged,{recursive:true,errorOnExist:true,force:false});let moved=false;
   try{await rename(existing.version,backup);moved=true;}catch(error){if(error.code!=='ENOENT')throw error;}
   try{await rename(staged,existing.version);}catch(error){if(moved)await rename(backup,existing.version);throw error;}
-  await copyFile(path.join(payload,'tabora.exe'),path.join(existing.root,'tabora.exe'));
 }
 async function repairEntryPoints(payload,existing){
-  const expectedLauncher=await hashFile(path.join(payload,'tabora.exe'));let actualLauncher;
-  try{actualLauncher=await hashFile(path.join(existing.root,'tabora.exe'));}catch(error){if(error.code!=='ENOENT')throw error;}
-  if(actualLauncher!==expectedLauncher)await copyFile(path.join(payload,'tabora.exe'),path.join(existing.root,'tabora.exe'));
+  for(const name of ['loefo.exe','tabora.exe']){
+    const source=path.join(payload,name),target=path.join(existing.root,name);
+    const expected=await hashFile(source);let actual;
+    try{actual=await hashFile(target);}catch(error){if(error.code!=='ENOENT')throw error;}
+    if(expected!==actual)await copyFile(source,target);
+  }
   if(!await hasUnpackedExtension(existing.root,existing.config.installKind))return;
   const source=path.join(payload,'dist/extension'),target=path.join(existing.root,'extension-unpacked'),canonical=await json(path.join(source,'manifest.json'));
   let previous;try{previous=await json(path.join(target,'manifest.json'));}catch{throw new Error('extension_permissions_review_required');}
@@ -63,6 +65,7 @@ export async function validatePayload(payload) {
   const id=versionId(info),extensionId=(await readFile(path.join(payload,'extension-id.txt'),'utf8')).trim();
   await extensionIdentities(payload);
   if(descriptor.schema!==1||descriptor.platform!==process.platform||descriptor.arch!==process.arch||descriptor.versionId!==id||!/^[a-p]{32}$/.test(extensionId))throw new Error('payload_platform_mismatch');
+  if(descriptor.product!==undefined&&(descriptor.product!=='loefo'||!descriptor.inventory?.['loefo.exe']||descriptor.inventory['loefo.exe']!==descriptor.inventory['tabora.exe']))throw new Error('payload_launchers_invalid');
   for(const file of ['tabora.exe','runtime/node.exe','dist/host/main.js','dist/host/mcp.js','dist/host/update-worker.js','dist/extension/manifest.json','scripts/cli.mjs','release-trust.json'])if(!(await lstat(confined(payload,file))).isFile())throw new Error('payload_incomplete');
   if(!descriptor.inventory||Object.keys(descriptor.inventory).length>50000)throw new Error('payload_inventory_invalid');
   await mapBounded(Object.entries(descriptor.inventory),async ([relative,expected])=>{
@@ -73,7 +76,7 @@ export async function validatePayload(payload) {
 }
 export function register(root,{unregister=false,migrateFrom}={}) {
   const script=path.join(root,'versions',JSON.parse(readFileSync(path.join(root,'installation.json'),'utf8')).current,'scripts/distribution/register.ps1');
-  execFileSync(path.join(process.env.SystemRoot??'C:/Windows','System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,...(unregister?['-Unregister']:[])],{env:{...process.env,TABORA_INSTALL_ROOT:root,...(migrateFrom?{TABORA_MIGRATE_FROM:path.resolve(migrateFrom)}:{})},stdio:'inherit',windowsHide:true});
+  execFileSync(path.join(process.env.SystemRoot??'C:/Windows','System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script,...(unregister?['-Unregister']:[])],{env:{...process.env,LOEFO_INSTALL_ROOT:root,TABORA_INSTALL_ROOT:root,...(migrateFrom?{LOEFO_MIGRATE_FROM:path.resolve(migrateFrom),TABORA_MIGRATE_FROM:path.resolve(migrateFrom)}:{})},stdio:'inherit',windowsHide:true});
 }
 async function upgradeLocal(payload,existing,validated,channel,policy) {
   const current=await json(path.join(existing.version,'dist/build-info.json'));
@@ -88,14 +91,18 @@ async function upgradeLocal(payload,existing,validated,channel,policy) {
 }
 export async function install(payload,root,{stateDir,policy,migrateFrom,registration=register,channel,extensionChannel}={}) {
   if(process.platform!=='win32')throw new Error('windows_required');
-  const validated=await validatePayload(payload),{id,extensionId}=validated;root=path.resolve(root);
+  const validated=await validatePayload(payload),{id,extensionId}=validated;
+  const resolveScript=path.join(payload,'scripts/distribution/resolve-install.ps1');
+  const powershell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+  if(root===undefined)root=execFileSync(powershell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',resolveScript,'-FindDefault'],{encoding:'utf8',windowsHide:true}).trim();
+  if(!root)throw new Error('invalid_installation_root');root=path.resolve(root);
   const selectedChannel=channel??validated.channel;if(!['stable','preview'].includes(selectedChannel))throw new Error('invalid_update_channel');
   if(extensionChannel!==undefined&&!['unpacked','store'].includes(extensionChannel))throw new Error('invalid_extension_channel');
   if(extensionChannel==='store'&&!(await extensionIdentities(payload)).store)throw new Error('store_identity_unavailable');
   if(policy!==undefined&&!['off','notify','idle-auto'].includes(policy))throw new Error('invalid_update_policy');
   const requestedInstallRoot=root;
   await mkdir(root,{recursive:true});
-  root=execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/resolve-install.ps1')],{env:{...process.env,TABORA_REQUESTED_INSTALL_ROOT:root},encoding:'utf8',windowsHide:true}).trim();
+  root=execFileSync(powershell,['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',resolveScript],{env:{...process.env,LOEFO_REQUESTED_INSTALL_ROOT:root,TABORA_REQUESTED_INSTALL_ROOT:root},encoding:'utf8',windowsHide:true}).trim();
   if(!path.isAbsolute(root))throw new Error('invalid_physical_installation');await plainDirectory(root);
   let existing;
   try{existing=await installation(root,{allowMissingVersion:true});}catch(error){if(error.code!=='ENOENT')throw error;}
@@ -109,7 +116,7 @@ export async function install(payload,root,{stateDir,policy,migrateFrom,registra
     registration(root,{migrateFrom});return existing;
   }
   if((await readdir(root)).some(name=>!/^unins\d+\.(exe|dat|msg)$/i.test(name)))throw new Error('installation_directory_not_empty');
-  if(registration===register)execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/register.ps1'),'-CheckOnly'],{env:{...process.env,TABORA_INSTALL_ROOT:root,TABORA_PREFLIGHT_EXTENSION_ID:extensionId,...(migrateFrom?{TABORA_MIGRATE_FROM:path.resolve(migrateFrom)}:{})},windowsHide:true,stdio:'inherit'});
+  if(registration===register)execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/register.ps1'),'-CheckOnly'],{env:{...process.env,LOEFO_INSTALL_ROOT:root,TABORA_INSTALL_ROOT:root,LOEFO_PREFLIGHT_EXTENSION_ID:extensionId,TABORA_PREFLIGHT_EXTENSION_ID:extensionId,...(migrateFrom?{LOEFO_MIGRATE_FROM:path.resolve(migrateFrom),TABORA_MIGRATE_FROM:path.resolve(migrateFrom)}:{})},windowsHide:true,stdio:'inherit'});
   let requestedStateDir=stateDir;
   if(migrateFrom) {
     const old=await json(path.join(path.resolve(migrateFrom),'dist/native-host/state.json'));
@@ -117,16 +124,16 @@ export async function install(payload,root,{stateDir,policy,migrateFrom,registra
     if(stateDir&&path.resolve(stateDir).toLowerCase()!==path.resolve(old.stateDir).toLowerCase())throw new Error('migration_state_mismatch');
     requestedStateDir=old.requestedStateDir??old.stateDir;stateDir=old.stateDir;
   }
-  stateDir=path.resolve(stateDir??path.join(process.env.LOCALAPPDATA,'TaboraBrowser'));requestedStateDir=path.resolve(requestedStateDir??stateDir);
+  stateDir=path.resolve(stateDir??path.join(process.env.LOCALAPPDATA,'Loefo'));requestedStateDir=path.resolve(requestedStateDir??stateDir);
   await mkdir(stateDir,{recursive:true});
   // Resolve MSIX aliases using the same Windows handle-based resolver as source setup.
-  const physical=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/resolve-state.ps1')],{env:{...process.env,TABORA_PHYSICAL_INPUT:stateDir},encoding:'utf8',windowsHide:true}).trim();
+  const physical=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/resolve-state.ps1')],{env:{...process.env,LOEFO_PHYSICAL_INPUT:stateDir,TABORA_PHYSICAL_INPUT:stateDir},encoding:'utf8',windowsHide:true}).trim();
   if(!path.isAbsolute(physical))throw new Error('invalid_physical_state');stateDir=physical;
   if(stateDir.toLowerCase()===root.toLowerCase()||stateDir.toLowerCase().startsWith(root.toLowerCase()+path.sep))throw new Error('data_directory_overlaps_program');
   const version=confined(root,'versions/'+id);await mkdir(path.dirname(version),{recursive:true});await cp(payload,version,{recursive:true,errorOnExist:true,force:false});
   if(extensionChannel!=='store')await cp(path.join(version,'dist/extension'),path.join(root,'extension-unpacked'),{recursive:true,errorOnExist:true,force:false});
-  await copyFile(path.join(version,'tabora.exe'),path.join(root,'tabora.exe'));
-  const config={schema:1,product:'tabora-browser',id:randomUUID(),current:id,requestedInstallRoot,stateDir,requestedStateDir,extensionId,installKind:extensionChannel??'unpacked',channel:selectedChannel,policy:policy??'notify',sequence:0};
+  for(const name of ['loefo.exe','tabora.exe'])await copyFile(path.join(version,name),path.join(root,name),constants.COPYFILE_EXCL);
+  const config={schema:1,product:'loefo',id:randomUUID(),current:id,requestedInstallRoot,stateDir,requestedStateDir,extensionId,installKind:extensionChannel??'unpacked',channel:selectedChannel,policy:policy??'notify',sequence:0};
   await atomicJson(path.join(root,'installation.json'),config);
   registration(root,{migrateFrom});return {root,config,version};
 }
@@ -136,9 +143,16 @@ export async function validateUninstall(root){
   const busy=execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(installed.version,'scripts/distribution/process-check.ps1')],{windowsHide:true,encoding:'utf8',env:{...process.env,TABORA_PROCESS_DIRECTORY:path.join(root,'versions'),TABORA_PROCESS_EXCLUDE:String(process.pid)}}).trim();
   if(busy!=='idle')throw new Error('installation_in_use');return {owned:true};
 }
+async function installBridgeLauncher(installed) {
+  if(installed.config.product!=='tabora-browser')return;
+  // The pre-rename updater activates the new version without copying root launchers.
+  const source=path.join(installed.version,'loefo.exe'),target=path.join(installed.root,'loefo.exe');
+  try{await copyFile(source,target,constants.COPYFILE_EXCL);}catch(error){if(error.code!=='EEXIST')throw error;}
+}
 export async function doctor(root,requireProfile=false) {
   const installed=await installation(root),validated=await validatePayload(installed.version);
-  const child=spawn(path.join(root,'tabora.exe'),['mcp'],{env:process.env,windowsHide:true,stdio:['pipe','pipe','ignore']});
+  await installBridgeLauncher(installed);
+  const child=spawn(path.join(root,'loefo.exe'),['mcp'],{env:process.env,windowsHide:true,stdio:['pipe','pipe','ignore']});
   let text='',next=0;const pending=new Map();
   const request=(method,params)=>new Promise((resolve,reject)=>{const id=++next;pending.set(id,{resolve,reject});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});
   const timer=setTimeout(()=>child.kill(),30000);
@@ -146,7 +160,7 @@ export async function doctor(root,requireProfile=false) {
   child.on('error',()=>{for(const p of pending.values())p.reject(new Error('mcp_launch_failed'));pending.clear();});
   child.on('exit',()=>{for(const p of pending.values())p.reject(new Error('mcp_health_failed'));pending.clear();});
   try {
-    await request('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'tabora-package-doctor',version:'1.0.0'}});
+    await request('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'loefo-package-doctor',version:'1.0.0'}});
     child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');
     const tools=await request('tools/list',{});if(!tools.tools.some(tool=>tool.name==='browser_update_status'))throw new Error('mcp_contract_incomplete');
     const response=await request('tools/call',{name:'browser_profiles',arguments:{}});if(response.isError)throw new Error('mcp_health_failed');

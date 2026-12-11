@@ -48,6 +48,24 @@ test('vault encrypts, authenticates, scopes and serializes; locking removes acce
     await assert.rejects(vault.unlock());assert(vault.locked);
   }finally{vault.lock();assert.equal(path.dirname(dir),base);await rm(dir,{recursive:true,force:true});}
 });
+test('opens pre-rename vault formats and retains their entries across a write',async()=>{
+  const base=path.resolve('.test-state');await mkdir(base,{recursive:true});
+  const directory=await mkdtemp(path.join(base,'vault-upgrade-'));
+  const fixtures=JSON.parse(await readFile(new URL('./fixtures/browser-vault-before-rename.json',import.meta.url),'utf8'));
+  const protector:KeyProtector={protect:async()=>Buffer.from('fixture'),unprotect:async bytes=>{
+    assert.equal(bytes.toString(),'fixture');return Buffer.alloc(32,42);
+  }};
+  try {
+    for(const fixture of fixtures){
+      const file=path.join(directory,'v'+fixture.version+'.json');await writeFile(file,JSON.stringify(fixture));
+      const vault=new Vault(file,protector);await vault.unlock();
+      const entry=vault.list()[0];assert.equal(vault.websiteSecret(entry.id,'https://example.test').password,'synthetic-value');
+      await vault.put({kind:'provider',provider:'typesafe-jev',secret:'synthetic-second'});vault.lock();
+      await vault.unlock();assert.equal(vault.list().length,2);
+      assert.equal(vault.websiteSecret(entry.id,'https://example.test').password,'synthetic-value');vault.lock();
+    }
+  }finally{assert.equal(path.dirname(directory),base);await rm(directory,{recursive:true,force:true});}
+});
 test('vault refuses stale writes from another native host without losing entries',async()=>{
   const base=path.resolve('.test-state');await mkdir(base,{recursive:true});const dir=await mkdtemp(path.join(base,'vault-race-'));
   const keys=new Map<string,Buffer>();

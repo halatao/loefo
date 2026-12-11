@@ -16,7 +16,8 @@ jobs:
     environment: release
     timeout-minutes: 40
     env:
-      TABORA_RELEASE_CHANNEL: ${{ startsWith(github.ref_name, 'preview-v') && 'preview' || inputs.channel || 'stable' }}
+      LOEFO_RELEASE_REPOSITORY: ${{ github.repository }}
+      LOEFO_RELEASE_CHANNEL: ${{ startsWith(github.ref_name, 'preview-v') && 'preview' || inputs.channel || 'stable' }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.0.0
@@ -28,16 +29,16 @@ jobs:
       - name: Require release identity and trust
         shell: pwsh
         env:
-          TABORA_RELEASE_TRUST: ${{ vars.TABORA_RELEASE_TRUST }}
+          LOEFO_RELEASE_TRUST: ${{ vars.LOEFO_RELEASE_TRUST || vars.TABORA_RELEASE_TRUST }}
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $releaseTag = if ($env:TABORA_RELEASE_CHANNEL -eq 'preview') { "preview-v$version" } else { "v$version" }
+          $releaseTag = if ($env:LOEFO_RELEASE_CHANNEL -eq 'preview') { "preview-v$version" } else { "v$version" }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $releaseTag) { throw 'Tag/package version/channel mismatch.' }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not $env:TABORA_RELEASE_TRUST) { throw 'Configure release public trust first.' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not $env:LOEFO_RELEASE_TRUST) { throw 'Configure release public trust first.' }
       - name: Package standalone runtime
         run: npm run package
         env:
-          TABORA_RELEASE_TRUST: ${{ vars.TABORA_RELEASE_TRUST }}
+          LOEFO_RELEASE_TRUST: ${{ vars.LOEFO_RELEASE_TRUST || vars.TABORA_RELEASE_TRUST }}
       - name: Test exact packaged payload without system Node or Git
         run: npm run test:package -- release/payload
       - name: Test packaged offline update and broker generation change
@@ -45,7 +46,7 @@ jobs:
       - name: Test Store host update with retained unpacked files
         run: node tests/package-update.mjs release/payload --store
       - name: Build Windows installer
-        if: env.TABORA_RELEASE_CHANNEL == 'stable'
+        if: env.LOEFO_RELEASE_CHANNEL == 'stable'
         shell: pwsh
         run: |
           $compilerInstaller = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
@@ -56,28 +57,29 @@ jobs:
           $compilerInstall = Start-Process -FilePath $compilerInstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/NOICONS',('/DIR="' + $compilerRoot + '"')) -WindowStyle Hidden -Wait -PassThru
           if ($compilerInstall.ExitCode -ne 0) { throw 'Compiler installation failed.' }
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          & (Join-Path $compilerRoot 'ISCC.exe') "/DPayload=$pwd\release\payload" "/DAppVersion=$version" installer/tabora.iss
+          $prefix = if ($env:LOEFO_RELEASE_REPOSITORY -eq 'halatao/tabora-browser') { 'tabora' } else { 'loefo' }
+          & (Join-Path $compilerRoot 'ISCC.exe') "/DPayload=$pwd\release\payload" "/DAppVersion=$version" "/DArtifactPrefix=$prefix" installer/loefo.iss
           if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
       - name: Sign tagged installer and release manifest
         if: github.ref_type == 'tag'
         shell: pwsh
         env:
-          TABORA_RELEASE_PRIVATE_KEY: ${{ secrets.TABORA_RELEASE_PRIVATE_KEY }}
-          TABORA_AUTHENTICODE_PFX: ${{ secrets.TABORA_AUTHENTICODE_PFX }}
-          TABORA_AUTHENTICODE_PASSWORD: ${{ secrets.TABORA_AUTHENTICODE_PASSWORD }}
-          TABORA_RELEASE_SEQUENCE: ${{ github.run_number }}
+          LOEFO_RELEASE_PRIVATE_KEY: ${{ secrets.LOEFO_RELEASE_PRIVATE_KEY || secrets.TABORA_RELEASE_PRIVATE_KEY }}
+          LOEFO_AUTHENTICODE_PFX: ${{ secrets.LOEFO_AUTHENTICODE_PFX || secrets.TABORA_AUTHENTICODE_PFX }}
+          LOEFO_AUTHENTICODE_PASSWORD: ${{ secrets.LOEFO_AUTHENTICODE_PASSWORD || secrets.TABORA_AUTHENTICODE_PASSWORD }}
+          LOEFO_RELEASE_SEQUENCE: ${{ github.run_number }}
         run: |
-          if (-not $env:TABORA_RELEASE_PRIVATE_KEY) { throw 'Release manifest signing key is required.' }
-          if ($env:TABORA_RELEASE_CHANNEL -eq 'preview') {
+          if (-not $env:LOEFO_RELEASE_PRIVATE_KEY) { throw 'Release manifest signing key is required.' }
+          if ($env:LOEFO_RELEASE_CHANNEL -eq 'preview') {
             node scripts/release-manifest.mjs release
             if ($LASTEXITCODE) { throw 'Preview release manifest signing failed.' }
             exit 0
           }
-          if (-not $env:TABORA_AUTHENTICODE_PFX) { throw 'Stable installer signing certificate is required.' }
-          $certificateFile = Join-Path $env:RUNNER_TEMP 'tabora-release.pfx'
+          if (-not $env:LOEFO_AUTHENTICODE_PFX) { throw 'Stable installer signing certificate is required.' }
+          $certificateFile = Join-Path $env:RUNNER_TEMP 'loefo-release.pfx'
           try {
-            [IO.File]::WriteAllBytes($certificateFile, [Convert]::FromBase64String($env:TABORA_AUTHENTICODE_PFX))
-            $password = ConvertTo-SecureString $env:TABORA_AUTHENTICODE_PASSWORD -AsPlainText -Force
+            [IO.File]::WriteAllBytes($certificateFile, [Convert]::FromBase64String($env:LOEFO_AUTHENTICODE_PFX))
+            $password = ConvertTo-SecureString $env:LOEFO_AUTHENTICODE_PASSWORD -AsPlainText -Force
             $certificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new($certificateFile, $password)
             $installer = Get-Item release/*-setup.exe
             $signature = Set-AuthenticodeSignature -LiteralPath $installer.FullName -Certificate $certificate -TimestampServer 'http://timestamp.digicert.com' -HashAlgorithm SHA256
@@ -89,7 +91,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: tabora-windows-x64
+          name: loefo-windows-x64
           path: |
             release/*.zip
             release/*-setup.exe
@@ -127,7 +129,7 @@ jobs:
           exit 1
       - uses: actions/download-artifact@v4
         with:
-          name: tabora-windows-x64
+          name: loefo-windows-x64
           path: release
       - name: Publish complete tested asset set
         env:

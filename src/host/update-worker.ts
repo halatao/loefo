@@ -1,3 +1,4 @@
+import {setting} from './environment.js';
 import path from 'node:path';
 import {mkdir,rename,cp,lstat,rmdir,writeFile,unlink} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
@@ -23,7 +24,7 @@ async function managedCommand(version:string,name:string,command:'start'|'stop'|
 }
 export async function updateCli(operation:string,id?:string,ticket?:string){
   const service=new InstallationUpdates();
-  if(operation==='check'){const local=await service.check();return {...(local.policy==='off'?{status:'disabled',installed:buildInfo}:await new UpdateChecker(buildInfo,process.env.TABORA_STATE_DIR).forChannel(local.channel==='preview'?'preview':'stable').check()),...local};}
+  if(operation==='check'){const local=await service.check();return {...(local.policy==='off'?{status:'disabled',installed:buildInfo}:await new UpdateChecker(buildInfo,setting('STATE_DIR')).forChannel(local.channel==='preview'?'preview':'stable').check()),...local};}
   if(operation==='prepare')return service.prepare();
   if(operation==='status')return service.status(updateId.parse(id));
   if(operation==='apply')return service.apply(updateId.parse(id),ticket??'');
@@ -31,7 +32,7 @@ export async function updateCli(operation:string,id?:string,ticket?:string){
   throw new PilotError('unknown_update_operation');
 }
 async function recover(){
-  const root=process.env.TABORA_INSTALL_ROOT;if(!root)throw new PilotError('installed_root_required');
+  const root=setting('INSTALL_ROOT');if(!root)throw new PilotError('installed_root_required');
   const installed=await installation(root),lock=path.join(root,'update.lock');let owner:any;
   try{owner=await json(path.join(lock,'owner.json'));}catch(error){
     if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;
@@ -67,7 +68,7 @@ async function recover(){
   }finally{peer.close();}
 }
 async function apply(id:string){
-  updateId.parse(id);const root=process.env.TABORA_INSTALL_ROOT;if(!root)throw new Error('installed_root_required');
+  updateId.parse(id);const root=setting('INSTALL_ROOT');if(!root)throw new Error('installed_root_required');
   const installed=await installation(root),directory=path.join(installed.config.stateDir,'updates',id),file=path.join(directory,'journal.json');
   const record=await json(file);if(record.id!==id||record.installationId!==installed.config.id||record.status!=='scheduled')throw new Error('update_not_scheduled');
   const lock=path.join(root,'update.lock');
@@ -149,7 +150,7 @@ async function apply(id:string){
     if(peer&&!stopped&&acquired)await peer.call('maintenance.resume',{updateId:id}).catch(()=>{restored=false;});
     if(!stopped)for(const profile of managedStopped)await managedCommand(installed.version,profile.name,'start',profile.headless).catch(()=>{restored=false;});
     retainLock=stopped||activationAttempted||!restored;
-    await progress(retainLock?'recovery_required':'rolled_back',{code:/^[a-z_]+$/.test((error as Error).message)?(error as Error).message:'update_apply_failed',programRestored:restored,nextStep:stopped?'Run tabora repair after the updater exits; reconnect MCP and inspect uncertain action outcomes before retrying.':undefined});
+    await progress(retainLock?'recovery_required':'rolled_back',{code:/^[a-z_]+$/.test((error as Error).message)?(error as Error).message:'update_apply_failed',programRestored:restored,nextStep:stopped?'Run loefo repair after the updater exits; reconnect MCP and inspect uncertain action outcomes before retrying.':undefined});
   } finally {
     peer?.close();
     // Only remove the lock created above, never a caller-selected tree.

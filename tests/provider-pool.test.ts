@@ -13,7 +13,7 @@ test('missing model returns configuration guidance without starting a provider w
   finally{await pool.close();}
 });
 test('pool reuses a runtime within scope, isolates profiles, replaces config and cleans directories',async()=>{
-  const dir=await mkdtemp(path.join(os.tmpdir(),'tabora-pool-')),pool=new DecisionPool(dir,{workerPath:path.resolve('tests/fixtures/provider-worker.mjs')});
+  const dir=await mkdtemp(path.join(os.tmpdir(),'loefo-pool-')),pool=new DecisionPool(dir,{workerPath:path.resolve('tests/fixtures/provider-worker.mjs')});
   try{
     const first=await pool.decide('profileA:session:codex',config,request,'',AbortSignal.timeout(5000));
     const warm=await pool.decide('profileA:session:codex',config,{...request,choices:[...request.choices].reverse()},'',AbortSignal.timeout(5000));
@@ -26,7 +26,7 @@ test('pool reuses a runtime within scope, isolates profiles, replaces config and
   }finally{await pool.close();assert.equal(path.dirname(dir),os.tmpdir());await rm(dir,{recursive:true,force:true,maxRetries:3});}
 });
 test('pool rejects overlap and cancels a hanging process without accepting a stale response',async()=>{
-  const dir=await mkdtemp(path.join(os.tmpdir(),'tabora-pool-')),pool=new DecisionPool(dir,{workerPath:path.resolve('tests/fixtures/provider-worker.mjs')});
+  const dir=await mkdtemp(path.join(os.tmpdir(),'loefo-pool-')),pool=new DecisionPool(dir,{workerPath:path.resolve('tests/fixtures/provider-worker.mjs')});
   try{
     const abort=new AbortController(),pending=pool.decide('p:s:c',config,{...request,question:'Hang'},'',abort.signal);
     assert.equal((await pool.decide('p:s:c',config,request,'',AbortSignal.timeout(5000))).code,'session_busy');
@@ -35,7 +35,7 @@ test('pool rejects overlap and cancels a hanging process without accepting a sta
   }finally{await pool.close();assert.equal(path.dirname(dir),os.tmpdir());await rm(dir,{recursive:true,force:true,maxRetries:3});}
 });
 test('close waits for a runtime already invalidated by disconnection',async()=>{
-  const dir=await mkdtemp(path.join(os.tmpdir(),'tabora-pool-')),pool=new DecisionPool(dir,{workerPath:path.resolve('tests/fixtures/provider-worker.mjs')});
+  const dir=await mkdtemp(path.join(os.tmpdir(),'loefo-pool-')),pool=new DecisionPool(dir,{workerPath:path.resolve('tests/fixtures/provider-worker.mjs')});
   try{await pool.decide('p:s:c',config,request,'',AbortSignal.timeout(5000));pool.invalidate('p:');await pool.close();assert.deepEqual(await readdir(path.join(dir,'runs')),[]);}
   finally{await pool.close();assert.equal(path.dirname(dir),os.tmpdir());await rm(dir,{recursive:true,force:true,maxRetries:3});}
 });

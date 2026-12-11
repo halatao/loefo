@@ -34,12 +34,12 @@ const server=createServer((req,res)=>{
   res.writeHead(200,{'content-type':'text/html'}).end(req.url==='/next'?'<title>Destination</title><h1>Navigation completed</h1>':fixture);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin=`http://127.0.0.1:${server.address().port}`;
-const watchdog=setTimeout(()=>{console.error('Background integration timed out');process.exit(1);},Math.max(180000,Number(process.env.TABORA_BACKGROUND_IDLE_MS??0)+180000));
+const watchdog=setTimeout(()=>{console.error('Background integration timed out');process.exit(1);},Math.max(180000,Number((process.env.LOEFO_BACKGROUND_IDLE_MS ?? process.env.TABORA_BACKGROUND_IDLE_MS)??0)+180000));
 try{
   const testedBuild=JSON.parse(await readFile('dist/build-info.json','utf8'));await cp('dist/extension',extension,{recursive:true});const manifest=JSON.parse(await readFile(path.join(extension,'manifest.json'),'utf8'));manifest.host_permissions=['http://127.0.0.1/*'];await writeFile(path.join(extension,'manifest.json'),JSON.stringify(manifest));
   // Launch plain Chromium: no Playwright focus override or global background-throttling flags.
   const profilePath=path.join(directory,'chromium');await mkdir(profilePath);
-  browserProcess=spawn(chromium.executablePath(),[`--user-data-dir=${profilePath}`,'--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--no-first-run','--no-default-browser-check','--window-size=1000,800',`--disable-extensions-except=${extension}`,`--load-extension=${extension}`,...(process.env.TABORA_BACKGROUND_HEADFUL==='1'?[]:['--headless=new'])],{windowsHide:true,stdio:'ignore',env:{...process.env,TABORA_STATE_DIR:state}});
+  browserProcess=spawn(chromium.executablePath(),[`--user-data-dir=${profilePath}`,'--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--no-first-run','--no-default-browser-check','--window-size=1000,800',`--disable-extensions-except=${extension}`,`--load-extension=${extension}`,...((process.env.LOEFO_BACKGROUND_HEADFUL ?? process.env.TABORA_BACKGROUND_HEADFUL)==='1'?[]:['--headless=new'])],{windowsHide:true,stdio:'ignore',env:{...process.env,TABORA_STATE_DIR:state}});
   let port;for(let retry=0;retry<100;retry++){try{port=Number((await readFile(path.join(profilePath,'DevToolsActivePort'),'utf8')).split('\n')[0]);break;}catch{await new Promise(resolve=>setTimeout(resolve,100));}}
   assert(port,'Isolated Chromium debugging port unavailable');
   browser=await chromium.connectOverCDP(`http://127.0.0.1:${port}`,{noDefaults:true});context=browser.contexts()[0];
@@ -80,7 +80,7 @@ try{
     return {wallMs:Math.round((performance.now()-start)*100)/100,executorMs:result.timings.totalMs,phases:{...result.timings,background:result.backgroundTimings,interaction:result.interaction}};
   };
   await save('dom',observation=>({type:'click',targetId:target(observation,'DOM save').id}));await remainsBackground();checks.push('DOM action + visibility/focus guard + double rAF readiness without tab activation');
-  for(let repeat=1;repeat<Number(process.env.TABORA_BACKGROUND_REPETITIONS??1);repeat++){
+  for(let repeat=1;repeat<Number((process.env.LOEFO_BACKGROUND_REPETITIONS ?? process.env.TABORA_BACKGROUND_REPETITIONS)??1);repeat++){
     await save('dom',observation=>({type:'click',targetId:target(observation,'DOM save').id}));await remainsBackground();
     await save('native',observation=>({type:'click',targetId:target(observation,'Native save').id,backend:'native'}));await remainsBackground();
   }
@@ -108,18 +108,18 @@ try{
   await save('native',observation=>({type:'click',targetId:target(observation,'Native save').id,backend:'native'}));await remainsBackground(true);checks.push('native action + rAF readiness in minimized window without restoring it');
   await panel.evaluate(id=>chrome.windows.update(id,{state:'normal'}),opened.windowId);
   // Balanced warm executor comparison, excluding setup/observation/decision inference. Same page/model-free lane.
-  for(let pair=0;pair<Number(process.env.TABORA_BACKGROUND_PAIRS??30);pair++)for(const mode of pair%2?['background','active']:['active','background']){
+  for(let pair=0;pair<Number((process.env.LOEFO_BACKGROUND_PAIRS ?? process.env.TABORA_BACKGROUND_PAIRS)??30);pair++)for(const mode of pair%2?['background','active']:['active','background']){
     await panel.evaluate(id=>chrome.tabs.update(id,{active:true}),mode==='active'?opened.tabId:witnessId);
     const timing=await save('native',observation=>({type:'click',targetId:target(observation,'Native save').id,backend:'native'}));samples.push({pair,mode,...timing});
   }
   await panel.evaluate(id=>chrome.tabs.update(id,{active:true}),witnessId);await panel.evaluate(()=>globalThis.activations=[]);
-  const idleMs=Number(process.env.TABORA_BACKGROUND_IDLE_MS??0);
+  const idleMs=Number((process.env.LOEFO_BACKGROUND_IDLE_MS ?? process.env.TABORA_BACKGROUND_IDLE_MS)??0);
   let idleResult;
   if(idleMs>0){console.error('Idle regression: '+idleMs+' ms with an inactive tab and no renderer lease');await new Promise(resolve=>setTimeout(resolve,idleMs));idleResult=await save('native',observation=>({type:'click',targetId:target(observation,'Native save').id,backend:'native'}));await remainsBackground();checks.push('background native action after '+idleMs+' ms idle');}
   const navigated=await commit(observation=>({type:'click',targetId:target(observation,'Continue').id,backend:'native'}));assert.equal(navigated.snapshot.path,'/next');assert.notEqual(navigated.binding.documentId,imageState.binding.documentId);await remainsBackground();checks.push('native navigation rebinds exact owned document in background');
   await setupCdp.detach();await tool('browser_session_release',{sessionId:session.id});
   const median=values=>{const sorted=values.toSorted((a,b)=>a-b);return (sorted[Math.floor((sorted.length-1)/2)]+sorted[Math.floor(sorted.length/2)])/2;};
-  const report={passed:true,kind:'background_executor_integration',stressScope:'repetitions applies to DOM/native saves; other scenarios run once',extensionVersion:manifest.version,build:testedBuild,repetitions:Number(process.env.TABORA_BACKGROUND_REPETITIONS??1),idle:idleMs>0?{waitMs:idleMs,...idleResult}:undefined,headless:process.env.TABORA_BACKGROUND_HEADFUL!=='1',browser:browser.version(),checks,samples,summary:Object.fromEntries(['active','background'].map(mode=>{const values=samples.filter(sample=>sample.mode===mode);return [mode,{runs:values.length,medianWallMs:median(values.map(value=>value.wallMs)),medianExecutorMs:median(values.map(value=>value.executorMs)),p95WallMs:values.map(value=>value.wallMs).sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]}];})),scope:'Matched warm real extension/MCP executor; no model inference, not an external agent benchmark'};
+  const report={passed:true,kind:'background_executor_integration',stressScope:'repetitions applies to DOM/native saves; other scenarios run once',extensionVersion:manifest.version,build:testedBuild,repetitions:Number((process.env.LOEFO_BACKGROUND_REPETITIONS ?? process.env.TABORA_BACKGROUND_REPETITIONS)??1),idle:idleMs>0?{waitMs:idleMs,...idleResult}:undefined,headless:(process.env.LOEFO_BACKGROUND_HEADFUL ?? process.env.TABORA_BACKGROUND_HEADFUL)!=='1',browser:browser.version(),checks,samples,summary:Object.fromEntries(['active','background'].map(mode=>{const values=samples.filter(sample=>sample.mode===mode);return [mode,{runs:values.length,medianWallMs:median(values.map(value=>value.wallMs)),medianExecutorMs:median(values.map(value=>value.executorMs)),p95WallMs:values.map(value=>value.wallMs).sort((a,b)=>a-b)[Math.ceil(values.length*.95)-1]}];})),scope:'Matched warm real extension/MCP executor; no model inference, not an external agent benchmark'};
   await mkdir('reports/background',{recursive:true});await writeFile('reports/background/latest.json',JSON.stringify(report,null,2));await writeFile(`reports/background/${report.headless?'headless':'headed'}.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report));
 }finally{
   clearTimeout(watchdog);await client?.close().catch(()=>{});

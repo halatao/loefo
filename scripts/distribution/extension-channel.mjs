@@ -21,7 +21,7 @@ export async function switchExtensionChannel(root,channel,{registration=register
   try{
     await writeFile(path.join(lock,'owner.json'),JSON.stringify({id,pid:process.pid,kind:'extension-channel',installationId:installed.config.id}));
     if(JSON.stringify((await installation(installed.root)).config)!==JSON.stringify(installed.config))throw new Error('installation_changed_retry');
-    if(!await isIdle(installed))throw new Error('extension_channel_requires_idle: finish tasks, disable connected Tabora extensions and close MCP clients; ordinary browser tabs may remain open.');
+    if(!await isIdle(installed))throw new Error('extension_channel_requires_idle: finish tasks, disable connected Loefo extensions and close MCP clients; ordinary browser tabs may remain open.');
     if(channel==='unpacked'&&!await hasUnpackedExtension(installed.root,'store')){
       const staging=path.join(installed.root,'extension-channel-'+id);
       await cp(path.join(installed.version,'dist/extension'),staging,{recursive:true,errorOnExist:true,force:false});

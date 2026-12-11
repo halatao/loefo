@@ -1,9 +1,9 @@
 import path from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 
 export function resolveStateDirectory(env, configurationFile) {
-  const override = env.TABORA_STATE_DIR;
-  if (override && !path.isAbsolute(override)) throw new Error('TABORA_STATE_DIR must be absolute.');
+  const override = env.LOEFO_STATE_DIR ?? env.TABORA_STATE_DIR;
+  if (override && !path.isAbsolute(override)) throw new Error('LOEFO_STATE_DIR must be absolute.');
   let config;
   try {
     config = JSON.parse(readFileSync(configurationFile, 'utf8'));
@@ -18,5 +18,6 @@ export function resolveStateDirectory(env, configurationFile) {
   }
   if (config) return path.normalize(config.stateDir);
   if (!env.LOCALAPPDATA) throw new Error('LOCALAPPDATA is missing.');
-  return path.resolve(env.LOCALAPPDATA, 'TaboraBrowser');
+  const legacy = path.resolve(env.LOCALAPPDATA, 'TaboraBrowser');
+  return statSync(legacy, { throwIfNoEntry: false })?.isDirectory() ? legacy : path.resolve(env.LOCALAPPDATA, 'Loefo');
 }

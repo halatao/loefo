@@ -45,7 +45,7 @@ export class Peer {
         // Preserve a local protocol failure instead of reporting it as a lost
         // browser connection. Never log payloads or replay pending requests.
         for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(new PilotError('ipc_protocol_error'));}
-        this.pending.clear();process.stderr.write('Tabora IPC: ipc_protocol_error\n');socket.destroy();
+        this.pending.clear();process.stderr.write('Loefo IPC: ipc_protocol_error\n');socket.destroy();
       }
     });
   }

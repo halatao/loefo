@@ -1,3 +1,4 @@
+import { setting } from './environment.js';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -24,7 +25,8 @@ export async function connectBroker(role:'extension'|'mcp'):Promise<Peer>{
     catch{
       if(!started){
         started=true;
-        const active=process.env.TABORA_INSTALL_ROOT?await installation(process.env.TABORA_INSTALL_ROOT):undefined;
+        const installRoot = setting('INSTALL_ROOT');
+        const active = installRoot ? await installation(installRoot) : undefined;
         const child=spawn(active?path.join(active.version,'runtime/node.exe'):process.execPath,[active?path.join(active.version,'dist/host/broker.js'):path.join(import.meta.dirname,'broker.js')],{env:process.env,windowsHide:true,detached:true,stdio:'ignore'});
         child.on('error',()=>{});child.unref();
       }
@@ -41,6 +43,6 @@ export async function connectBroker(role:'extension'|'mcp'):Promise<Peer>{
     let token:string;try{token=z.string().regex(/^[a-f0-9]{64}$/).parse(bytes.toString());}finally{bytes.fill(0);}
     const fileRoots=role==='mcp'?configuredFileRoots(process.env,process.cwd()):[];
     // Legacy source brokers reject additional authentication fields.
-    await peer.call('authenticate',{role,token,fileRoots,...(process.env.TABORA_INSTALL_ROOT&&peer.capabilities.profileMetadataVersion===1?{fingerprint:buildInfo.fingerprint}:{})},15000);return peer;
+    await peer.call('authenticate',{role,token,fileRoots,...(setting('INSTALL_ROOT')&&peer.capabilities.profileMetadataVersion===1?{fingerprint:buildInfo.fingerprint}:{})},15000);return peer;
   }catch(error){peer.close();throw error;}
 }

@@ -21,6 +21,9 @@ test('installer file roots preserve JSON quotes, spaces and Unicode through enco
   const roots=['C:\\synthetic path\\Ondřej'],json=JSON.stringify(roots),encoded=Buffer.from(json).toString('base64');
   assert.deepEqual(configuredFileRoots({TABORA_FILE_ROOTS_B64:encoded},'C:\\fallback'),roots);
   assert.deepEqual(configuredFileRoots({TABORA_FILE_ROOTS:json},'C:\\fallback'),roots);
+  assert.deepEqual(configuredFileRoots({LOEFO_FILE_ROOTS:'[]',TABORA_FILE_ROOTS_B64:encoded},'unused'),[]);
+  assert.deepEqual(configuredFileRoots({LOEFO_FILE_ROOTS_B64:encoded},'unused'),roots);
+  assert.throws(()=>configuredFileRoots({LOEFO_FILE_ROOTS:''},'unused'),{message:'invalid_file_roots_config'});
   assert.deepEqual(configuredFileRoots({},'C:\\fallback'),['C:\\fallback']);
   assert.deepEqual(configuredFileRoots({TABORA_FILE_ROOTS:'[]'},'C:\\fallback'),[]);
   assert.throws(()=>configuredFileRoots({TABORA_FILE_ROOTS:'[C:\\broken]'},''),{message:'invalid_file_roots_config'});

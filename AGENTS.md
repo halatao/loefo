@@ -1,4 +1,4 @@
-# Working on Tabora Browser
+# Working on Loefo Browser
 
 Windows and Node.js >=22 are required. Read README.md before installing.
 

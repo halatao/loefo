@@ -10,7 +10,7 @@ import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
 
 const base=path.resolve('.test-state');await mkdir(base,{recursive:true});const directory=await mkdtemp(path.join(base,'capabilities-'));
-const judge=path.join(directory,'judge'),state=path.join(directory,'state'),extension=path.join(directory,'extension'),python=process.env.TABORA_BENCH_PYTHON??'python',world=path.resolve('../browser-capability-bench/world.py');
+const judge=path.join(directory,'judge'),state=path.join(directory,'state'),extension=path.join(directory,'extension'),python=(process.env.LOEFO_BENCH_PYTHON ?? process.env.TABORA_BENCH_PYTHON)??'python',world=path.resolve('../browser-capability-bench/world.py');
 const child=spawn(python,[world,'serve','--judge-dir',judge,'--seed','11'],{windowsHide:true,stdio:['ignore','pipe','pipe']});child.stderr.on('data',data=>process.stderr.write(data));
 const origin=await new Promise((resolve,reject)=>{let output='';const timer=setTimeout(()=>reject(new Error('World startup timeout')),15000);child.once('error',reject);child.stdout.on('data',data=>{output+=data;const index=output.indexOf('\n');if(index>=0){clearTimeout(timer);resolve(JSON.parse(output.slice(0,index)).public_url);}});});
 await cp('dist/extension',extension,{recursive:true});const manifest=JSON.parse(await readFile(path.join(extension,'manifest.json'),'utf8'));manifest.host_permissions=['http://127.0.0.1/*'];await writeFile(path.join(extension,'manifest.json'),JSON.stringify(manifest));

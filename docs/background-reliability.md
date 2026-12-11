@@ -1,6 +1,6 @@
 # Background execution in 0.5.6
 
-Tabora prepares the exact owned tab for observation, reading, capture and execution without activating it, focusing its window or restoring a minimized window. The implementation follows the [diagnostic plan](background-reliability-plan-2026-10-22.md).
+Loefo prepares the exact owned tab for observation, reading, capture and execution without activating it, focusing its window or restoring a minimized window. The implementation follows the [diagnostic plan](background-reliability-plan-2026-10-22.md).
 
 ## Operation lifecycle
 
@@ -10,7 +10,7 @@ Readiness depends on the operation. DOM reads and controls use the live document
 
 Attach, rendering, page animation-frame waits and debugger cleanup have deadlines. An attach completing after timeout is quarantined and detached without running the expired action. A failed detach prevents another operation from reusing that lease. Native dialogs retain their existing explicit handoff behavior.
 
-For a normally auto-discardable tab, discardability is temporarily disabled during an interaction and restored afterward. This is scoped to the owned tab, is not a global Memory Saver change and does not promise to prevent freezing. Already frozen/discarded documents return `tab_frozen` / `tab_discarded` with `dispatch: not_sent`; Tabora does not activate or reload them automatically. A reload could destroy unsaved data or erase evidence of an uncertain write. Closed tabs and a terminated browser require a new explicit session/browser, or the existing managed headless installation path.
+For a normally auto-discardable tab, discardability is temporarily disabled during an interaction and restored afterward. This is scoped to the owned tab, is not a global Memory Saver change and does not promise to prevent freezing. Already frozen/discarded documents return `tab_frozen` / `tab_discarded` with `dispatch: not_sent`; Loefo does not activate or reload them automatically. A reload could destroy unsaved data or erase evidence of an uncertain write. Closed tabs and a terminated browser require a new explicit session/browser, or the existing managed headless installation path.
 
 ## Actionability and recovery
 
@@ -45,11 +45,11 @@ npm run test:managed
 npm run test:mcp
 npm run test:mcp-legacy
 node tests/overlay-scroll-browser.mjs
-$env:TABORA_BACKGROUND_REPETITIONS = '10'
-$env:TABORA_BACKGROUND_PAIRS = '30'
+$env:LOEFO_BACKGROUND_REPETITIONS = '10'
+$env:LOEFO_BACKGROUND_PAIRS = '30'
 npm run test:background
-$env:TABORA_BACKGROUND_HEADFUL = '1'
-$env:TABORA_BACKGROUND_IDLE_MS = '300100'
+$env:LOEFO_BACKGROUND_HEADFUL = '1'
+$env:LOEFO_BACKGROUND_IDLE_MS = '300100'
 npm run test:background
 ```
 

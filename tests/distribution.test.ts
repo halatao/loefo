@@ -20,7 +20,10 @@ test('only trusted, current, compatible, strictly scoped signed releases can ins
   const good=signed(release());assert.equal(releaseManifest(good.bytes,good.signature,trust,{version:'0.5.6',sequence:1}).version,'0.6.0');
   assert.throws(()=>releaseManifest(good.bytes,good.signature,{keys:[]}));
   assert.throws(()=>releaseManifest(Buffer.concat([good.bytes,Buffer.from(' ')]),good.signature,trust));
-  for(const value of [release({sequence:1}),release({expiresAt:new Date(0).toISOString()}),release({contractVersion:3}),release({platform:'linux'}),release({arch:'unknown'}),release({artifacts:[{...release().artifacts[0],url:'https://evil.test/payload.zip'}]})]){
+  const official=release().artifacts[0];
+  const canonical=signed(release({artifacts:[{...official,url:official.url.replace('tabora-browser','loefo')}]}));
+  assert.equal(releaseManifest(canonical.bytes,canonical.signature,trust).artifacts[0].name,'payload.zip');
+  for(const value of [release({artifacts:[{...official,url:official.url.replace('tabora-browser','other')}]}),release({sequence:1}),release({expiresAt:new Date(0).toISOString()}),release({contractVersion:3}),release({platform:'linux'}),release({arch:'unknown'}),release({artifacts:[{...release().artifacts[0],url:'https://evil.test/payload.zip'}]})]){
     const candidate=signed(value);assert.throws(()=>releaseManifest(candidate.bytes,candidate.signature,trust,{version:'0.5.6',sequence:1}));
   }
 });
@@ -89,8 +92,14 @@ for(const channel of ['stable','preview'] as const)test(`${channel} staging veri
     await atomicJson(path.join(payload,'package-info.json'),{schema:1,platform:process.platform,arch:process.arch,channel,versionId:'0.6.0-'+ 'c'.repeat(16),inventory});
     const archive=path.join(directory,'payload.zip');await zip(payload,archive);const zipBytes=await readFile(archive);
     const tag=(channel==='preview'?'preview-v':'v')+'0.6.0';
-    const manifest=release({source:'local-installer',channel,releaseId:tag,artifacts:[{...release().artifacts[0],url:`https://github.com/halatao/tabora-browser/releases/download/${tag}/payload.zip`,size:zipBytes.length,sha256:await hashFile(archive)}]});const signedManifest=signed(manifest);
-    const request:typeof fetch=async url=>String(url).startsWith('https://api.github.com/')?Response.json([{tag_name:tag,draft:false,prerelease:channel==='preview'}]):new Response(String(url).endsWith('.sig')?signedManifest.signature:String(url).endsWith('.json')?signedManifest.bytes:zipBytes);
+    const repository=channel==='preview'?'https://github.com/halatao/tabora-browser':'https://github.com/halatao/loefo';
+    const manifest=release({source:'local-installer',channel,releaseId:tag,artifacts:[{...release().artifacts[0],url:`${repository}/releases/download/${tag}/payload.zip`,size:zipBytes.length,sha256:await hashFile(archive)}]});const signedManifest=signed(manifest);
+    const metadata={tag_name:tag,draft:false,prerelease:channel==='preview',html_url:repository+'/releases/tag/'+tag};
+    const request:typeof fetch=async url=>{
+      if(String(url).startsWith('https://api.github.com/repositories/1399602068/releases'))return Response.json(channel==='preview'?[metadata]:metadata);
+      assert(String(url).startsWith(repository+'/releases/download/'+tag+'/'));
+      return new Response(String(url).endsWith('.sig')?signedManifest.signature:String(url).endsWith('.json')?signedManifest.bytes:zipBytes);
+    };
     const service=new InstallationUpdates(root,request),job=await service.prepare();let status:any;
     for(let i=0;i<200;i++){status=await service.status(job.updateId);if(status.status!=='downloading')break;await new Promise(resolve=>setTimeout(resolve,10));}
     assert.equal(status.status,'staged',JSON.stringify(status));assert.equal(status.latestVersion,'0.6.0');assert(!JSON.stringify(status).includes(job.ticket));assert(!JSON.stringify(status).includes('ticketHash'));

@@ -111,7 +111,7 @@ export class CodexDecisionSession {
         try{this.receive(JSON.parse(line));}catch{this.fail('invalid_response');return;}
       }
     });
-    await this.rpc('initialize',{clientInfo:{name:'tabora_decisions',version:'0.4.5'},capabilities:{experimentalApi:true}});
+    await this.rpc('initialize',{clientInfo:{name:'loefo_decisions',version:'0.4.5'},capabilities:{experimentalApi:true}});
     this.send({method:'initialized',params:{}});this.ready=true;
   }
   async catalog(){
@@ -153,7 +153,7 @@ export class CodexDecisionSession {
         if(base.protocol!=='https:'||base.hostname!=='chatgpt.com'||base.port||base.username||base.password||base.search||base.hash||!['/backend-api','/backend-api/','/backend-api/codex','/backend-api/codex/'].includes(base.pathname))throw new PilotError('unsupported_auth_transport');
         const backend=base.href.replace(/\/$/,'');
         proxy=await createCodexProxy('',signal,this.options.upstreamFetch??fetch,{request,model,sdkUpstream:chatgpt?backend+(base.pathname.replace(/\/$/,'').endsWith('/codex')?'':'/codex')+'/responses':'https://api.openai.com/v1/responses'});
-        Object.assign(isolatedConfig,{model_provider:'tabora_decisions',model_providers:{tabora_decisions:{name:'Tabora authenticated decision boundary',base_url:proxy.url,wire_api:'responses',requires_openai_auth:true,supports_websockets:false,request_max_retries:0,stream_max_retries:0}}});
+        Object.assign(isolatedConfig,{model_provider:'loefo_decisions',model_providers:{loefo_decisions:{name:'Loefo authenticated decision boundary',base_url:proxy.url,wire_api:'responses',requires_openai_auth:true,supports_websockets:false,request_max_retries:0,stream_max_retries:0}}});
       }
       const started=startSchema.parse(await this.rpc('thread/start',{
         cwd:this.options.cwd,model,allowProviderModelFallback:false,ephemeral:true,

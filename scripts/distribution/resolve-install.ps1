@@ -1,23 +1,37 @@
+param([switch]$FindDefault)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $OutputEncoding = [Console]::OutputEncoding
 . (Join-Path $PSScriptRoot '..\physical-directory.ps1')
-$taboraRequested = [IO.Path]::GetFullPath($env:TABORA_REQUESTED_INSTALL_ROOT).TrimEnd('\')
-$taboraCandidates = @()
-foreach ($taboraBrowser in @('Google\Chrome','Microsoft\Edge','Chromium')) {
-  $taboraKey = "HKCU:\Software\$taboraBrowser\NativeMessagingHosts\com.tabora.browser"
-  if (-not (Test-Path -LiteralPath $taboraKey)) { continue }
-  $taboraManifest = (Get-Item -LiteralPath $taboraKey).GetValue('')
-  if ([IO.Path]::GetFileName($taboraManifest) -ne 'native-host.json') { continue }
-  $taboraDirectory = [IO.Path]::GetDirectoryName($taboraManifest)
-  $taboraConfiguration = Join-Path $taboraDirectory 'installation.json'
-  if (-not (Test-Path -LiteralPath $taboraConfiguration)) { continue }
-  $taboraInstalled = Get-Content -LiteralPath $taboraConfiguration -Raw -Encoding UTF8 | ConvertFrom-Json
-  if ($taboraInstalled.schema -eq 1 -and $taboraInstalled.product -eq 'tabora-browser' -and $taboraInstalled.requestedInstallRoot -and [IO.Path]::GetFullPath($taboraInstalled.requestedInstallRoot).TrimEnd('\') -eq $taboraRequested) {
-    $taboraCandidates += $taboraDirectory
+$canonical = Join-Path $env:LOCALAPPDATA 'Programs\Loefo'
+$legacy = Join-Path $env:LOCALAPPDATA 'Programs\TaboraBrowser'
+if ($FindDefault) { $requested = @($canonical, $legacy) }
+else { $requested = @([IO.Path]::GetFullPath($env:LOEFO_REQUESTED_INSTALL_ROOT).TrimEnd('\')) }
+$loefoCandidates = @()
+foreach ($loefoBrowser in @('Google\Chrome','Microsoft\Edge','Chromium')) {
+  $loefoKey = "HKCU:\Software\$loefoBrowser\NativeMessagingHosts\com.tabora.browser"
+  if (-not (Test-Path -LiteralPath $loefoKey)) { continue }
+  $loefoManifest = (Get-Item -LiteralPath $loefoKey).GetValue('')
+  if ([IO.Path]::GetFileName($loefoManifest) -ne 'native-host.json') { continue }
+  $loefoDirectory = [IO.Path]::GetDirectoryName($loefoManifest)
+  $loefoConfiguration = Join-Path $loefoDirectory 'installation.json'
+  if (-not (Test-Path -LiteralPath $loefoConfiguration)) { continue }
+  $loefoInstalled = Get-Content -LiteralPath $loefoConfiguration -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($loefoInstalled.schema -eq 1 -and $loefoInstalled.product -in @('loefo','tabora-browser') -and $loefoInstalled.requestedInstallRoot -and [IO.Path]::GetFullPath($loefoInstalled.requestedInstallRoot).TrimEnd('\') -in $requested) {
+    $loefoCandidates += $loefoDirectory
   }
 }
-$taboraCandidates = @($taboraCandidates | Sort-Object -Unique)
-if ($taboraCandidates.Count -gt 1) { throw 'installation_path_ambiguous' }
-if ($taboraCandidates.Count -eq 1) { Resolve-TaboraPhysicalDirectory $taboraCandidates[0] }
-else { Resolve-TaboraPhysicalDirectory $taboraRequested }
+if ($FindDefault) {
+  foreach ($directory in $requested) {
+    $metadata = Join-Path $directory 'installation.json'
+    if (Test-Path -LiteralPath $metadata) {
+      $config = Get-Content -LiteralPath $metadata -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ($config.schema -eq 1 -and $config.product -in @('loefo','tabora-browser')) { $loefoCandidates += (Resolve-LoefoPhysicalDirectory $directory) }
+    }
+  }
+}
+$loefoCandidates = @($loefoCandidates | Sort-Object -Unique)
+if ($loefoCandidates.Count -gt 1) { throw 'installation_path_ambiguous' }
+if ($loefoCandidates.Count -eq 1) { Resolve-LoefoPhysicalDirectory $loefoCandidates[0] }
+elseif ($FindDefault) { $canonical }
+else { Resolve-LoefoPhysicalDirectory $requested[0] }

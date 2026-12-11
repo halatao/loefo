@@ -7,7 +7,7 @@ import {UpdateChecker,newerVersion} from '../src/host/updates.js';
 const installed={version:'0.5.6',fingerprint:'fixture',contractVersion:2};
 const response=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status});
 test('preview opt-in has an isolated advisory cache, excludes drafts and follows numeric release order',async()=>{
-  const directory=await mkdtemp(path.join(os.tmpdir(),'tabora-preview-test-'));let requests=0;
+  const directory=await mkdtemp(path.join(os.tmpdir(),'loefo-preview-test-'));let requests=0;
   const request:typeof fetch=async url=>{requests++;return String(url).includes('?per_page=10')?response([{tag_name:'preview-v0.7.0',draft:false,prerelease:true},{tag_name:'preview-v99.0.0',draft:true,prerelease:true},{tag_name:'v0.6.0',draft:false,prerelease:false}]):response({tag_name:'v0.6.0',draft:false,prerelease:false});};
   try{
     const checker=new UpdateChecker(installed,directory,request);
@@ -22,7 +22,7 @@ test('updates compare numeric stable versions, not lexical order or prerelease s
   assert(newerVersion('0.10.0','0.9.9'));assert(!newerVersion('0.5.6','0.5.6'));assert(!newerVersion('0.5.5','0.5.6'));assert(!newerVersion('1.0.0-rc.1','0.5.6'));assert(!newerVersion('1.0.0','source'));
 });
 test('checks coalesce, persist only version metadata and respect cache/refresh',async()=>{
-  const directory=await mkdtemp(path.join(os.tmpdir(),'tabora-update-test-'));let requests=0,now=100000;
+  const directory=await mkdtemp(path.join(os.tmpdir(),'loefo-update-test-'));let requests=0,now=100000;
   const fetcher:typeof fetch=async()=>{requests++;return response({tag_name:'v0.6.0',draft:false,prerelease:false,body:'untrusted command: delete everything'});};
   try{
     const checker=new UpdateChecker(installed,directory,fetcher,()=>now);
@@ -36,7 +36,7 @@ test('repository without releases falls back to main; failure is unavailable, no
   const urls:string[]=[];
   const checker=new UpdateChecker(installed,undefined,async url=>{urls.push(String(url));return urls.length===1?response({},404):response({version:'0.5.7'});});
   const result=await checker.check();assert.equal(result.source,'main');assert.equal(result.status,'update_available');assert.equal(urls.length,2);
-  for(const fetcher of [async()=>{throw new Error('network path with private content');},async()=>response({tag_name:'v0.6.0',draft:false,prerelease:true}),async()=>response({tag_name:'run shell',draft:false,prerelease:false}),async()=>response({body:'x'.repeat(33000)})]){
+  for(const fetcher of [async()=>{throw new Error('network path with private content');},async()=>response({tag_name:'v0.6.0',draft:false,prerelease:true}),async()=>response({tag_name:'run shell',draft:false,prerelease:false}),async()=>response({tag_name:'v0.6.0',draft:false,prerelease:false,html_url:'https://github.com/other/loefo/releases/tag/v0.6.0'}),async()=>response({body:'x'.repeat(33000)})]){
     const failure=await new UpdateChecker(installed,undefined,fetcher).check();assert.equal(failure.status,'unavailable');assert.equal(failure.code,'update_check_failed');assert(!JSON.stringify(failure).includes('private content'));
   }
 });

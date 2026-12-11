@@ -1,13 +1,13 @@
-function Resolve-TaboraPhysicalDirectory([string]$Directory) {
+function Resolve-LoefoPhysicalDirectory([string]$Directory) {
   # Node realpath does not reveal MSIX AppData redirection. Resolve the OS handle.
-  if (-not ('Tabora.PhysicalDirectory' -as [type])) {
+  if (-not ('Loefo.PhysicalDirectory' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Text;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
-namespace Tabora {
+namespace Loefo {
  public static class PhysicalDirectory {
   [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
   static extern SafeFileHandle CreateFile(string name,uint access,uint sharing,IntPtr security,uint disposition,uint flags,IntPtr template);
@@ -29,5 +29,5 @@ namespace Tabora {
 }
 '@
   }
-  return [Tabora.PhysicalDirectory]::Resolve($Directory)
+  return [Loefo.PhysicalDirectory]::Resolve($Directory)
 }

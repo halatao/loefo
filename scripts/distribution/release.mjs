@@ -1,7 +1,16 @@
 import {createHash, createPublicKey, verify} from 'node:crypto';
 import {open} from 'node:fs/promises';
 
-export const repository='https://github.com/halatao/tabora-browser';
+export const repository='https://github.com/halatao/loefo';
+export const legacyRepository='https://github.com/halatao/tabora-browser';
+export const officialRepositories=[repository,legacyRepository];
+// GitHub keeps this ID when the public repository is renamed.
+export const repositoryApi='https://api.github.com/repositories/1399602068';
+export function publicationTarget(slug = process.env.LOEFO_RELEASE_REPOSITORY ?? 'halatao/loefo') {
+  const url = 'https://github.com/' + slug;
+  if (!officialRepositories.includes(url)) throw new Error('invalid_publication_repository');
+  return {url, prefix: url === legacyRepository ? 'tabora' : 'loefo'};
+}
 const versionPattern=/^\d+\.\d+\.\d+$/;
 export function compare(a,b) {
   if(!versionPattern.test(a)||!versionPattern.test(b))throw new Error('invalid_release_version');
@@ -21,7 +30,7 @@ export function releaseManifest(bytes,signature,trust,{now=Date.now(),sequence=0
   for(const artifact of value.artifacts) {
     if(!/^[a-zA-Z0-9._-]+$/.test(artifact.name)||names.has(artifact.name)||!['payload','extension','installer'].includes(artifact.kind)||!Number.isSafeInteger(artifact.size)||artifact.size<1||artifact.size>1_500_000_000||!/^[a-f0-9]{64}$/.test(artifact.sha256))throw new Error('invalid_release_artifact');
     names.add(artifact.name);
-    if(artifact.url!==`${repository}/releases/download/${value.releaseId}/${artifact.name}`)throw new Error('invalid_release_url');
+    if(!officialRepositories.some(base=>artifact.url===`${base}/releases/download/${value.releaseId}/${artifact.name}`))throw new Error('invalid_release_url');
   }
   if(value.artifacts.filter(item=>item.kind==='payload').length!==1)throw new Error('invalid_release_manifest');
   return value;
@@ -36,7 +45,7 @@ export async function download(url,destination,{maximum=65536,size,sha256,reques
   let current=new URL(url),response;
   for(let i=0;i<5;i++) {
     if(current.protocol!=='https:'||current.username||current.password||current.port||!['github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'].includes(current.hostname))throw new Error('update_download_origin');
-    response=await request(current,{redirect:'manual',signal,headers:{'User-Agent':'tabora-browser-updater'}});
+    response=await request(current,{redirect:'manual',signal,headers:{'User-Agent':'loefo-updater'}});
     if(![301,302,303,307,308].includes(response.status))break;
     const location=response.headers.get('location');await response.body?.cancel();if(!location)throw new Error('update_download_redirect');current=new URL(location,current);response=undefined;
   }

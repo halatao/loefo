@@ -1,6 +1,6 @@
 {
-  "name": "tabora-browser",
-  "version": "0.6.5",
+  "name": "loefo",
+  "version": "0.6.6",
   "private": true,
   "type": "module",
   "engines": {
@@ -21,7 +21,8 @@
     "test:mcp-legacy": "node tests/mcp-legacy.mjs",
     "mcp": "node dist/host/mcp.js",
     "test:sdk": "tsx tests/sdk-smoke.ts",
-    "check": "npm run typecheck && npm test && npm run test:setup && npm run build",
+    "check:brand:browser": "node scripts/check-browser-brand.mjs",
+    "check": "npm run check:brand:browser && npm run typecheck && npm test && npm run test:setup && npm run build",
     "setup": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1",
     "browser": "node scripts/browser.mjs",
     "doctor": "node scripts/doctor.mjs",
@@ -66,6 +67,6 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/halatao/tabora-browser.git"
+    "url": "git+https://github.com/halatao/loefo.git"
   }
 }

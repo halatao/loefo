@@ -1,3 +1,4 @@
+import {setting} from './environment.js';
 import path from 'node:path';
 import {randomUUID,createHash,timingSafeEqual} from 'node:crypto';
 import {mkdir,lstat} from 'node:fs/promises';
@@ -6,7 +7,7 @@ import {z} from 'zod';
 import {PilotError} from '../shared.js';
 import {installation,validatePayload} from '../../scripts/distribution/installation.mjs';
 import {atomicJson,json} from '../../scripts/distribution/files.mjs';
-import {releaseManifest,download,repository,compare} from '../../scripts/distribution/release.mjs';
+import {releaseManifest,download,compare} from '../../scripts/distribution/release.mjs';
 import {extract} from '../../scripts/distribution/archive.mjs';
 import {UpdateChecker} from './updates.js';
 
@@ -15,7 +16,7 @@ type RecordData={schema:1;installationId:string;id:string;status:string;ticketHa
 export class InstallationUpdates {
   private pending?:Promise<void>;
   private failures=new Set<string>();
-  constructor(private root=process.env.TABORA_INSTALL_ROOT,private request:typeof fetch=fetch){}
+  constructor(private root=setting('INSTALL_ROOT'),private request:typeof fetch=fetch){}
   startAutomatic(checker:UpdateChecker){
     const attempt=async()=>{
       try {
@@ -32,11 +33,11 @@ export class InstallationUpdates {
   async check(){
     if(!this.root)return {installKind:'source',automaticInstallation:false,code:'source_installation_requires_manual_update'};
     const installed=await this.installed(),trust=await json(path.join(installed.version,'release-trust.json'));
-    const disabled=installed.config.policy==='off'||process.env.TABORA_UPDATE_CHECK==='0';
+    const disabled=installed.config.policy==='off'||setting('UPDATE_CHECK')==='0';
     return {installKind:installed.config.installKind,channel:installed.config.channel,policy:installed.config.policy,automaticInstallation:!disabled&&trust.keys.length>0&&installed.config.policy==='idle-auto',remoteInstallationAvailable:!disabled&&trust.keys.length>0,code:disabled?'update_checks_disabled':trust.keys.length?undefined:'release_trust_not_configured',current:installed.config.current,steps:['Finish active work. Inspect the outcome of any uncertain browser write before repeating it.','Use browser_update_prepare, then poll browser_update_status until staged.','Call browser_update_apply with its exact update ID and ticket. The updater waits for idle profiles.','Poll status after reconnect. Complete any required browser consent; reconnect MCP to load the new server code.','Source-to-package or extension-ID migrations require explicit installation review; do not overwrite a checkout or browser profile.']};
   }
   async prepare(){
-    if(process.env.TABORA_UPDATE_CHECK==='0')throw new PilotError('update_checks_disabled');
+    if(setting('UPDATE_CHECK')==='0')throw new PilotError('update_checks_disabled');
     const installed=await this.installed();if(this.pending)throw new PilotError('update_prepare_in_progress');
     if(installed.config.policy==='off')throw new PilotError('update_checks_disabled');
     try{await lstat(path.join(installed.root,'update.lock'));throw new PilotError('update_already_applying');}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
@@ -49,15 +50,13 @@ export class InstallationUpdates {
       let phase='metadata';
       try {
         const build=await json(path.join(installed.version,'dist/build-info.json'));
-        let base=repository+'/releases/latest/download/';
-        if(installed.config.channel==='preview'){
-          const advisory=await new UpdateChecker(build,installed.config.stateDir,this.request,Date.now,'preview').check(true);
-          if(!advisory.releaseTag||advisory.source==='main')throw new Error('published_release_unavailable');
-          base=repository+'/releases/download/'+advisory.releaseTag+'/';
-        }
+        const advisory=await new UpdateChecker(build,installed.config.stateDir,this.request,Date.now,installed.config.channel).check(true);
+        if(advisory.status==='unavailable'||!advisory.releaseTag||advisory.source==='main')throw new Error('published_release_unavailable');
+        const base=advisory.repository+'/releases/download/'+advisory.releaseTag+'/';
         const bytes=await download(base+'release-manifest.json',undefined,{maximum:65536,request:this.request}) as Buffer;
         const signature=await download(base+'release-manifest.sig',undefined,{maximum:256,request:this.request}) as Buffer;
         const manifest=releaseManifest(bytes,signature,trust,{version:build.version,sequence:installed.config.sequence,contract:build.contractVersion,channel:installed.config.channel});
+        if(manifest.releaseId!==advisory.releaseTag)throw new Error('release_tag_mismatch');
         if(manifest.extensionId!==installed.config.extensionId)throw new Error('extension_identity_migration_required');
         phase='payload_download';
         const artifact=manifest.artifacts.find((item:any)=>item.kind==='payload'),archive=path.join(directory,'payload.zip');
@@ -84,7 +83,7 @@ export class InstallationUpdates {
     if(record.source!=='local-installer'&&installed.config.channel==='stable'&&record.manifest.channel!=='stable')throw new PilotError('release_channel_changed');
     // The worker owns durable progress after this broker or MCP connection exits.
     await atomicJson(path.join(directory,'journal.json'),{...record,status:'scheduled'});
-    const child=spawn(process.execPath,[path.join(installed.version,'dist/host/update-worker.js'),'apply-worker',id],{env:{...process.env,TABORA_INSTALL_ROOT:installed.root,TABORA_STATE_DIR:installed.config.stateDir},detached:true,windowsHide:true,stdio:'ignore'});
+    const child=spawn(process.execPath,[path.join(installed.version,'dist/host/update-worker.js'),'apply-worker',id],{env:{...process.env,LOEFO_INSTALL_ROOT:installed.root,TABORA_INSTALL_ROOT:installed.root,LOEFO_STATE_DIR:installed.config.stateDir,TABORA_STATE_DIR:installed.config.stateDir},detached:true,windowsHide:true,stdio:'ignore'});
     child.on('error',()=>{void atomicJson(path.join(directory,'journal.json'),{...record,status:'recovery_required',code:'updater_launch_failed'}).catch(()=>{this.failures.add(id);});});child.unref();
     return {updateId:id,status:'scheduled',nextStep:'Poll browser_update_status. Do not replay interrupted browser actions.'};
   }

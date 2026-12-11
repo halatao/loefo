@@ -1,16 +1,16 @@
-# Tabora Browser privacy policy
+# Loefo Browser privacy policy
 
 **Effective 4 November 2026 · Tabora 0.6.3**
 
-Publisher and contact: Ondřej Halata, **ondrej@halatao.cz**. Project: [halatao/tabora-browser](https://github.com/halatao/tabora-browser).
+Publisher and contact: Ondřej Halata, **ondrej@halatao.cz**. Project: [Loefo](../README.md).
 
-Tabora connects a browser extension to a local native host and the AI agent or decision provider you choose. This policy describes Tabora's data handling. Websites, agent applications, model providers and their SDKs have their own policies.
+Loefo connects a browser extension to a local native host and the AI agent or decision provider you choose. This policy describes Loefo's data handling. Websites, agent applications, model providers and their SDKs have their own policies.
 
 ## Browser data
 
-Tabora uses browser-profile labels, permitted tab titles and URLs to select and scope work. For a task, it can read page text, forms, tables, supported frames, screenshots, documents and the results of browser actions. This material can contain personal information, communications or other sensitive content depending on the website you choose.
+Loefo uses browser-profile labels, permitted tab titles and URLs to select and scope work. For a task, it can read page text, forms, tables, supported frames, screenshots, documents and the results of browser actions. This material can contain personal information, communications or other sensitive content depending on the website you choose.
 
-Safe mode creates task-owned tabs; Risk mode permits takeover of existing tabs; Read-only mode blocks modifying actions. These modes control Tabora's actions, not the content or policies of the websites themselves. The extension requests broad HTTP(S) access so that it can work across user-selected sites. It does not request Chrome's history-database or cookies API permissions.
+Safe mode creates task-owned tabs; Risk mode permits takeover of existing tabs; Read-only mode blocks modifying actions. These modes control Loefo's actions, not the content or policies of the websites themselves. The extension requests broad HTTP(S) access so that it can work across user-selected sites. It does not request Chrome's history-database or cookies API permissions.
 
 ## Agents and model providers
 
@@ -18,9 +18,9 @@ When an MCP client requests an observation or document, relevant content is retu
 
 When you select an internal decision provider, task instructions, available operation choices and relevant page context are sent to that provider. Image-capable workflows can also send a scoped screenshot. Current integrations include OpenAI/Codex, Anthropic/Claude and TypeSafe/Jev. Decisions API remains an unavailable preview integration in this version.
 
-Tabora limits model tools and attempts to exclude or redact credential fields and known secrets. These controls do not guarantee that arbitrary website content is free of sensitive information. Review the task and chosen provider before sending sensitive material.
+Loefo limits model tools and attempts to exclude or redact credential fields and known secrets. These controls do not guarantee that arbitrary website content is free of sensitive information. Review the task and chosen provider before sending sensitive material.
 
-Tabora does not operate a separate publisher analytics service or sell browsing content for advertising. Third-party SDKs may make their own authentication, catalog, service or diagnostic requests under their own policies. In particular, Anthropic describes SDK data handling separately; this policy does not promise that all SDK traffic is disabled.
+Loefo does not operate a separate publisher analytics service or sell browsing content for advertising. Third-party SDKs may make their own authentication, catalog, service or diagnostic requests under their own policies. In particular, Anthropic describes SDK data handling separately; this policy does not promise that all SDK traffic is disabled.
 
 ## Optional vault and local files
 
@@ -45,4 +45,4 @@ Uninstalling the host retains the separate local data directory. Removing the ex
 - [TypeSafe/Jev privacy policy](https://typesafe.ai/legal/privacy-policy)
 - [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)
 
-For questions about Tabora, contact **ondrej@halatao.cz**. For copies or deletion of data held by another agent application, website or model provider, use that service's own controls and contact process.
+For questions about Loefo, contact **ondrej@halatao.cz**. For copies or deletion of data held by another agent application, website or model provider, use that service's own controls and contact process.

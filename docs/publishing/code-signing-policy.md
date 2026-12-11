@@ -1,4 +1,4 @@
-# Tabora release signing policy
+# Loefo release signing policy
 
 Updated 4 November 2026. Maintainer and release publisher: [Ondřej Halata / halatao](https://github.com/halatao), contact **ondrej@halatao.cz**.
 
@@ -6,7 +6,7 @@ Updated 4 November 2026. Maintainer and release publisher: [Ondřej Halata / hal
 
 Windows preview ZIPs are authenticated by the exact-byte Ed25519 release manifest and its detached signature. The public trust roots are in [`release-trust.json`](../../release-trust.json). The private release key is held in the restricted GitHub `release` environment, outside the repository. A checksum without a trusted signature is not publisher authentication.
 
-The signed manifest identifies the release version, monotonic sequence, channel, platform, canonical payload identity, expiry and each downloadable artifact's name, URL, length and SHA-256 hash. Package inventories and dependency records identify bundled third-party files; signing the distribution does not represent those components as authored by Tabora or change their licenses.
+The signed manifest identifies the release version, monotonic sequence, channel, platform, canonical payload identity, expiry and each downloadable artifact's name, URL, length and SHA-256 hash. Package inventories and dependency records identify bundled third-party files; signing the distribution does not represent those components as authored by Loefo or change their licenses.
 
 No public-trust Authenticode certificate has been issued or configured. Ed25519 ZIP signatures do not replace Windows executable signing, and no SignPath sponsorship or approval is claimed.
 
@@ -19,7 +19,7 @@ No public-trust Authenticode certificate has been issued or configured. Ed25519 
 
 ## Pending managed signing
 
-The SignPath eligibility inquiry is pending. Before enabling that service, resolve the bundled SDK licensing question, approve the signing scope and configure its protected signing integration and required maintainer/approver controls. Proposed own-binary targets are the Tabora launcher and installer. Third-party binaries retain their upstream provenance.
+The SignPath eligibility inquiry is pending. Before enabling that service, resolve the bundled SDK licensing question, approve the signing scope and configure its protected signing integration and required maintainer/approver controls. Proposed own-binary targets are the Loefo launcher and installer. Third-party binaries retain their upstream provenance.
 
 Do not replace this gate with a self-signed certificate or publish a provider badge before approval. Review the final signed EXE and its chain/timestamp before adding it to an authenticated release manifest.
 

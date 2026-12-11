@@ -11,7 +11,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
 
 const base=path.resolve('.test-state');await mkdir(base,{recursive:true});
 const directory=await mkdtemp(path.join(base,'files-browser-')),workspace=path.join(directory,'workspace'),judge=path.join(directory,'judge'),state=path.join(directory,'state');
-const benchmark=path.resolve('../browser-capability-bench/bcb.py'),python=process.env.TABORA_BENCH_PYTHON??'python';
+const benchmark=path.resolve('../browser-capability-bench/bcb.py'),python=(process.env.LOEFO_BENCH_PYTHON ?? process.env.TABORA_BENCH_PYTHON)??'python';
 const child=spawn(python,[benchmark,'serve','--workspace',workspace,'--judge-dir',judge,'--port','0','--seed','101'],{windowsHide:true,stdio:['ignore','pipe','pipe']});
 child.stderr.on('data',data=>process.stderr.write(data));
 const origin=await new Promise((resolve,reject)=>{let data='';const timer=setTimeout(()=>reject(new Error('File benchmark startup timeout')),15000);child.once('error',reject);child.stdout.on('data',chunk=>{data+=chunk;const index=data.indexOf('\n');if(index>=0){clearTimeout(timer);resolve(JSON.parse(data.slice(0,index)).public_url);}});});

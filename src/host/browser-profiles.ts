@@ -1,3 +1,4 @@
+import { setting } from './environment.js';
 import path from 'node:path';
 import {readFile,stat} from 'node:fs/promises';
 import {z} from 'zod';
@@ -13,7 +14,7 @@ async function metadata(file:string){
 }
 export async function detectBrowserProfiles(input:unknown,nativeExtensionId?:string){
   const p=z.object({browser:z.enum(['chrome','edge']),key:z.string().max(160).optional()}).strict().parse(input);
-  const managed=z.string().trim().min(1).max(80).safeParse(process.env.TABORA_BROWSER_NAME);
+  const managed=z.string().trim().min(1).max(80).safeParse(setting('BROWSER_NAME'));
   if(managed.success){const candidate={key:'managed:'+managed.data,name:managed.data,installed:true};return {candidates:[candidate],automatic:candidate};}
   const root=path.join(process.env.LOCALAPPDATA??'',p.browser==='edge'?'Microsoft/Edge/User Data':'Google/Chrome/User Data');
   const state=await metadata(path.join(root,'Local State'));

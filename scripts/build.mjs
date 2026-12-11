@@ -18,7 +18,7 @@ await fingerprint('src');
 await fingerprint('scripts/distribution');
 for(const file of ['package.json','package-lock.json','scripts/build.mjs','scripts/cli.mjs','scripts/state-directory.mjs','scripts/setup-lib.mjs','scripts/browser.mjs','scripts/windows-session.ps1','release-trust.json','extension-key.txt','extension-identities.json','docs/publishing/chrome-store-public-key.pem','tsconfig.json']){hash.update(file);hash.update(await readFile(file));}
 const buildInfo={version,fingerprint:hash.digest('hex'),contractVersion:2};
-const define={__TABORA_BUILD__:JSON.stringify(buildInfo)};
+const define={__LOEFO_BUILD__:JSON.stringify(buildInfo)};
 await mkdir('dist/extension', { recursive: true });
 await mkdir('dist/host', { recursive: true });
 let key;
@@ -32,7 +32,7 @@ await writeFile('extension-id.txt', extensionId + '\n');
 const identities=await extensionIdentities(root);
 if(identities.unpacked!==extensionId||publicKeyId(await readFile('docs/publishing/chrome-store-public-key.pem','utf8'))!==identities.store)throw new Error('extension_public_key_mismatch');
 await writeFile('dist/extension/manifest.json', JSON.stringify({
-  manifest_version: 3, name: 'Tabora Browser', version: JSON.parse(await readFile('package.json','utf8')).version, key,
+  manifest_version: 3, name: 'Loefo Browser', version: JSON.parse(await readFile('package.json','utf8')).version, key,
   description: 'Local browser control for AI agents, with MCP and an optional encrypted vault.',
   minimum_chrome_version: '116',
   icons: { '128': 'icon.png' },
@@ -42,7 +42,7 @@ await writeFile('dist/extension/manifest.json', JSON.stringify({
   optional_permissions:[],
   host_permissions: ['http://*/*', 'https://*/*'],
   background: { service_worker: 'background.js', type: 'module' },
-  action: { default_title: 'Tabora Browser', default_icon: 'icon.png' },
+  action: { default_title: 'Loefo Browser', default_icon: 'icon.png' },
   side_panel: { default_path: 'panel.html' },
   options_page: 'panel.html?tools',
   content_security_policy: { extension_pages: "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'" },
@@ -54,5 +54,7 @@ await writeFile('dist/build-info.json',JSON.stringify(buildInfo,null,2)+'\n');
 for (const file of ['panel.html','panel.css','icon.png']) await copyFile('src/extension/'+file,'dist/extension/'+file);
 await copyFile('scripts/dpapi.ps1','dist/host/dpapi.ps1');
 await copyFile('scripts/windows-session.ps1','dist/host/windows-session.ps1');
-await writeFile('mcp.config.json',JSON.stringify({mcpServers:{'tabora-browser':{command:process.execPath,args:[path.join(root,'dist/host/mcp.js')],env:{TABORA_FILE_ROOTS:process.env.TABORA_FILE_ROOTS??JSON.stringify([root]),...(process.env.TABORA_STATE_DIR?{TABORA_STATE_DIR:process.env.TABORA_STATE_DIR}:{})}}}},null,2)+'\n');
+const roots = process.env.LOEFO_FILE_ROOTS ?? process.env.TABORA_FILE_ROOTS ?? JSON.stringify([root]);
+const state = process.env.LOEFO_STATE_DIR ?? process.env.TABORA_STATE_DIR;
+await writeFile('mcp.config.json',JSON.stringify({mcpServers:{loefo:{command:process.execPath,args:[path.join(root,'dist/host/mcp.js')],env:{LOEFO_FILE_ROOTS:roots,...(state?{LOEFO_STATE_DIR:state}:{})}}}},null,2)+'\n');
 console.log('Built extension: ' + extensionId);

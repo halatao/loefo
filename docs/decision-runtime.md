@@ -50,4 +50,4 @@ Design patterns were studied at pinned commits; no source code or dependencies w
 | [Playwriter](https://github.com/remorses/playwriter/tree/33d5c5a2c5ebf702e387d94d609e038c98e0acec) | Stateful relay and scoped tab/session handling. |
 | [mcp-chrome](https://github.com/hangwin/mcp-chrome/tree/f48e71751e00bc09725c7e173423cff4f2ccd12a) | Native bridge reconnection with backoff. |
 
-Tabora retains its own exact-origin binding, single-use actions, Safe groups, profile ownership and vault grants. A broad Node/CDP evaluator or shared-tab policy from another project would weaken those existing boundaries.
+Loefo retains its own exact-origin binding, single-use actions, Safe groups, profile ownership and vault grants. A broad Node/CDP evaluator or shared-tab policy from another project would weaken those existing boundaries.

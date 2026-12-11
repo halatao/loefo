@@ -29,7 +29,7 @@ async function browser(name){
 }
 async function client(){
   const transport=new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,TABORA_STATE_DIR:state},stderr:'pipe'});
-  const c=new Client({name:'tabora-browser-integration-test',version:'1.0.0'});clients.push(c);await c.connect(transport);return c;
+  const c=new Client({name:'loefo-browser-integration-test',version:'1.0.0'});clients.push(c);await c.connect(transport);return c;
 }
 async function tool(c,name,args={},expectedError){
   const start=performance.now(),result=await c.callTool({name,arguments:args});timings.push({tool:name,ms:Math.round((performance.now()-start)*100)/100});

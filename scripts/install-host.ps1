@@ -16,14 +16,15 @@ foreach ($pilotBrowser in @('Google\Chrome','Microsoft\Edge','Chromium')) {
   $pilotRegistry = "HKCU:\Software\$pilotBrowser\NativeMessagingHosts\com.tabora.browser"
   if (Test-Path -LiteralPath $pilotRegistry) {
     $pilotExisting = (Get-Item -LiteralPath $pilotRegistry).GetValue('')
-    if ($pilotExisting -ne $pilotManifest) { throw 'Tabora native host is registered from another checkout. Uninstall that registration before switching checkouts.' }
+    if ($pilotExisting -ne $pilotManifest) { throw 'Loefo Browser native host is registered from another checkout. Uninstall that registration before switching checkouts.' }
   }
 }
 $pilotStateFile = Join-Path $pilotNativeDir 'state.json'
 $pilotRequestedState = $null
-if ($env:TABORA_STATE_DIR) {
-  if (-not [IO.Path]::IsPathRooted($env:TABORA_STATE_DIR)) { throw 'TABORA_STATE_DIR must be absolute.' }
-  $pilotState = $env:TABORA_STATE_DIR
+$pilotState = $env:LOEFO_STATE_DIR
+if (-not $pilotState) { $pilotState = $env:TABORA_STATE_DIR }
+if ($pilotState) {
+  if (-not [IO.Path]::IsPathRooted($pilotState)) { throw 'LOEFO_STATE_DIR must be absolute.' }
 } elseif (Test-Path -LiteralPath $pilotStateFile) {
   $pilotStateConfig = Get-Content -LiteralPath $pilotStateFile -Raw | ConvertFrom-Json
   if ($pilotStateConfig.version -ne 1 -or -not $pilotStateConfig.stateDir -or -not [IO.Path]::IsPathRooted($pilotStateConfig.stateDir)) { throw 'Invalid installed state directory.' }
@@ -35,16 +36,17 @@ if ($env:TABORA_STATE_DIR) {
 } else {
   if (-not $env:LOCALAPPDATA) { throw 'LOCALAPPDATA is missing.' }
   $pilotState = Join-Path $env:LOCALAPPDATA 'TaboraBrowser'
+  if (-not (Test-Path -LiteralPath $pilotState -PathType Container)) { $pilotState = Join-Path $env:LOCALAPPDATA 'Loefo' }
 }
 New-Item -ItemType Directory -Path $pilotState -Force | Out-Null
 . (Join-Path $PSScriptRoot 'physical-directory.ps1')
-$pilotPhysicalState = Resolve-TaboraPhysicalDirectory $pilotState
+$pilotPhysicalState = Resolve-LoefoPhysicalDirectory $pilotState
 if (-not $pilotRequestedState) { $pilotRequestedState = [IO.Path]::GetFullPath($pilotState) }
 [IO.File]::WriteAllText($pilotStateFile, (@{version=1;stateDir=$pilotPhysicalState;requestedStateDir=$pilotRequestedState} | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
 $pilotCommand = '@echo off' + "`r`n" + 'setlocal DisableDelayedExpansion' + "`r`n" + 'chcp 65001 >nul' + "`r`n" + '"' + $pilotNode + '" "' + $pilotMain + '" %*' + "`r`n"
 [IO.File]::WriteAllText($pilotLauncher, $pilotCommand, [Text.UTF8Encoding]::new($false))
 $pilotDefinition = @{
-  name = 'com.tabora.browser'; description = 'Tabora Browser local decision host';
+  name = 'com.tabora.browser'; description = 'Loefo Browser local host';
   path = $pilotLauncher; type = 'stdio'; allowed_origins = @("chrome-extension://$pilotId/")
 } | ConvertTo-Json
 [IO.File]::WriteAllText($pilotManifest, $pilotDefinition, [Text.UTF8Encoding]::new($false))

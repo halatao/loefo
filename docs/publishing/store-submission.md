@@ -2,6 +2,8 @@
 
 **Submitted 4 November 2026 · awaiting Chrome Web Store review; not published**
 
+The table records the 0.6.3 submission under its original name. For the rename, submit the updated listing to the same Store item and verify the resulting dashboard status. Changing the source tree alone does not change the Store listing.
+
 | Field | Proposed value / verified status |
 | --- | --- |
 | Product | Tabora Browser |
@@ -21,7 +23,7 @@
 | DSA trader status / legal address | Owner selected trader; the dashboard requires additional owner action through Google Payments. Do not copy identity documents or billing details into this repository. |
 | Account registration/payment status | Completed on 4 November 2026 with the owner's explicit approval of the developer agreement and USD 5 total fee; the dashboard confirmed successful registration. |
 
-## Listing text
+## Listing text for the next Store update
 
 **Short description**
 
@@ -29,7 +31,7 @@ Control your browser with local AI agents through MCP, scoped browser modes and 
 
 **Detailed description**
 
-Tabora Browser lets a local AI agent read pages and perform browser tasks through MCP. Use your connected agent to decide each step, or configure a supported decision provider in the local host.
+Loefo Browser lets a local AI agent read pages and perform browser tasks through MCP. Use your connected agent to decide each step, or configure a supported decision provider in the local host.
 
 - Safe mode creates tabs for the task. Risk mode can take over existing tabs. Read-only mode blocks modifying actions.
 - Work with page text, tables, forms, supported frames and shadow DOM, scoped screenshots, documents, uploads and downloads.
@@ -39,7 +41,7 @@ Tabora Browser lets a local AI agent read pages and perform browser tasks throug
 
 A separate local Windows host is required. Windows x64 packages include the runtime; a system Node or Git installation is not required. MCP browser control does not require an internal model subscription. Calling a model through an SDK or service requires that provider's own authentication and may incur its charges.
 
-Tabora's source is MIT licensed. External SDKs and services have their own licenses and terms. The extension UI is currently Czech and MCP descriptions are English. This is preview software; supported operations and limitations are documented in the repository.
+Loefo's source is MIT licensed. External SDKs and services have their own licenses and terms. The extension UI is currently Czech and MCP descriptions are English. This is preview software; supported operations and limitations are documented in the repository.
 
 ## Single purpose and permission explanations
 

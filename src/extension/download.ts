@@ -2,7 +2,7 @@ import {PilotError,exactOrigin} from '../shared.js';
 /** Observe only the ID returned by this explicit request, never browser download history. */
 export async function downloadLink(url:string,sessionId:string,name:string,validate:()=>Promise<void>,allowedOrigins:string[],timeoutMs:number){
   if(!await chrome.permissions.contains({permissions:['downloads']}))throw new PilotError('downloads_permission_required');
-  await validate();const id=await chrome.downloads.download({url,filename:`Tabora/${sessionId}/${crypto.randomUUID()}/${name}`,saveAs:false,conflictAction:'uniquify'});
+  await validate();const id=await chrome.downloads.download({url,filename:`Loefo/${sessionId}/${crypto.randomUUID()}/${name}`,saveAs:false,conflictAction:'uniquify'});
   let complete=false;
   try{
     const item=await new Promise<chrome.downloads.DownloadItem>((resolve,reject)=>{

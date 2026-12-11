@@ -1,8 +1,8 @@
 # Password creation and changes over MCP
 
-Tabora generates the password inside its native host. The agent receives an opaque `changeId`, fills explicitly observed password fields, and saves the credential only after independently confirming the website accepted the change. Filling does not submit the form or prove that a reset succeeded.
+Loefo generates the password inside its native host. The agent receives an opaque `changeId`, fills explicitly observed password fields, and saves the credential only after independently confirming the website accepted the change. Filling does not submit the form or prove that a reset succeeded.
 
-Enable and unlock the vault in the extension first. Unlock each profile once per Windows sign-in; there is no inactivity timeout. Explicit lock or disabling the vault revokes remembered access, and Windows sign-out/reboot invalidates it. Tabora and Codex have separate vaults; these tools neither search nor import the Codex credential store.
+Enable and unlock the vault in the extension first. Unlock each profile once per Windows sign-in; there is no inactivity timeout. Explicit lock or disabling the vault revokes remembered access, and Windows sign-out/reboot invalidates it. Loefo and Codex have separate vaults; these tools neither search nor import the Codex credential store.
 
 ## Procedure
 
@@ -18,7 +18,7 @@ Enable and unlock the vault in the extension first. Unlock each profile once per
 | `rejected` | Close the attempt; preserve the original account. |
 | `unknown` | Retain the encrypted pending password and preserve the original account. |
 
-Confirmation is an explicit **caller attestation**, returned as `confirmationSource: "caller_attestation"`. Tabora does not infer server acceptance from local field values, a successful click, or arbitrary page text. The calling agent must verify the website result or receive the user's confirmation.
+Confirmation is an explicit **caller attestation**, returned as `confirmationSource: "caller_attestation"`. Loefo does not infer server acceptance from local field values, a successful click, or arbitrary page text. The calling agent must verify the website result or receive the user's confirmation.
 
 ## Failure and recovery
 

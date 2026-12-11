@@ -1,3 +1,4 @@
+import { setting } from './environment.js';
 import path from 'node:path';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
@@ -8,7 +9,8 @@ import { detectBrowserProfiles } from './browser-profiles.js';
 import {extensionIdentities,nativeExtensionChannel} from '../../scripts/distribution/extension-identity.mjs';
 import {installation} from '../../scripts/distribution/installation.mjs';
 const identities=await extensionIdentities(path.join(import.meta.dirname,'../..'));
-const installed=process.env.TABORA_INSTALL_ROOT?await installation(process.env.TABORA_INSTALL_ROOT):undefined;
+const installRoot = setting('INSTALL_ROOT');
+const installed = installRoot ? await installation(installRoot) : undefined;
 let extensionChannel:'unpacked'|'store';
 try{extensionChannel=nativeExtensionChannel(process.argv[2],identities,installed?.config.installKind??'unpacked');}
 catch{process.stderr.write('Unrecognized extension origin.\n');process.exit(1);}
@@ -40,7 +42,7 @@ process.stdin.on('data',data=>{
     const operation=async()=>{
       if(m.command==='hello'){
         if(registered)throw new PilotError('already_registered');const {managedProfile,nativeLifecycleVersion,extensionChannel:claimedChannel,...declared}=profileSchema.parse(m.payload);
-        const metadata=peer.capabilities?.profileMetadataVersion===1?{managedProfile:process.env.TABORA_MANAGED_PROFILE||undefined,nativeLifecycleVersion:1}:{};
+        const metadata=peer.capabilities?.profileMetadataVersion===1?{managedProfile:setting('MANAGED_PROFILE')||undefined,nativeLifecycleVersion:1}:{};
         if(extensionChannel==='store'&&peer.capabilities?.extensionIdentityVersion!==1)throw new PilotError('broker_update_required');
         const provenance=peer.capabilities?.extensionIdentityVersion===1?{extensionChannel}:{};
         const p=await peer.call('profile.register',profileSchema.parse({...declared,...metadata,...provenance}));registered=true;return p;

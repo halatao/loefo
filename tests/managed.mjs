@@ -15,12 +15,12 @@ const env = { ...process.env, TABORA_STATE_DIR: directory };
 let clicked = false;
 const fixture = createServer((req, res) => {
   if (req.url === '/clicked') { clicked = true; res.end('ok'); return; }
-  res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Tabora setup fixture</title><button onclick="fetch(\'/clicked\')">Continue</button>');
+  res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><title>Loefo setup fixture</title><button onclick="fetch(\'/clicked\')">Continue</button>');
 });
 await new Promise(resolve => fixture.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${fixture.address().port}`;
 const browser = (...args) => exec(process.execPath, ['scripts/browser.mjs', ...args], { env, windowsHide: true, timeout: 60000 });
-const client = new Client({ name: 'tabora-setup-test', version: '1.0.0' });
+const client = new Client({ name: 'loefo-setup-test', version: '1.0.0' });
 async function tool(name, args = {}) {
   const result = await client.callTool({ name, arguments: args });
   const data = JSON.parse(result.content.find(x => x.type === 'text').text);
@@ -58,7 +58,7 @@ try {
   assert.equal(automatic.mcpEnabled,true);
   const autoManifest=JSON.parse(await readFile(path.join(directory,'managed','automatic','extension','manifest.json'),'utf8'));
   assert.deepEqual(autoManifest.host_permissions,['http://*/*','https://*/*']);
-  const autoClient=new Client({name:'tabora-default-access-test',version:'1.0.0'});
+  const autoClient=new Client({name:'loefo-default-access-test',version:'1.0.0'});
   try{
    await autoClient.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env,stderr:'pipe'}));
    const profiles=await autoClient.callTool({name:'browser_profiles',arguments:{}});

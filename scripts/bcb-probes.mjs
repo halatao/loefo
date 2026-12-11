@@ -52,7 +52,7 @@ export async function extraProbe({kind,packet,endpoint,context,tool,connect,sess
   if(kind==='foreground_focus'){
     await page.evaluate(()=>{const input=document.createElement('input');input.id='other-focus';document.body.append(input);});
     const state=(await tool('browser_state',{sessionId})).data,control=state.snapshot.targets.find(target=>target.kind==='button');
-    const sensor=async payload=>worker.evaluate(async({tabId,documentId,payload})=>(await chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},world:'ISOLATED',func:input=>globalThis.__taboraOperation(input),args:[payload]}))[0].result,{tabId:opened.tabId,documentId:state.binding.documentId,payload:{origin:state.binding.origin,sessionId,documentToken:state.snapshot.provenance.documentToken,...payload}});
+    const sensor=async payload=>worker.evaluate(async({tabId,documentId,payload})=>(await chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},world:'ISOLATED',func:input=>globalThis.__loefoOperation(input),args:[payload]}))[0].result,{tabId:opened.tabId,documentId:state.binding.documentId,payload:{origin:state.binding.origin,sessionId,documentToken:state.snapshot.provenance.documentToken,...payload}});
     const lease=await sensor({op:'native_prepare',snapshotId:state.snapshot.snapshotId,action:{type:'key',targetId:control.id,key:'Enter'}});await page.locator('#other-focus').focus();
     const rejected=await sensor({op:'native_validate',leaseId:lease.leaseId});transcript.push({probe:'focus_drift',result:rejected});
     assert('focus_lease_exercised',lease.ok);assert('foreign_foreground_untouched',await page.locator('#other-focus').inputValue()==='');assert('no_dispatch_after_focus_loss',rejected.code==='focus_lost'&&await page.locator('#receipt').textContent()==='Ready');
@@ -116,8 +116,8 @@ export async function extraProbe({kind,packet,endpoint,context,tool,connect,sess
     // Delay an auxiliary read acknowledgement, then revoke its generation. The
     // original sensor is restored before the participant receives its own page.
     await worker.evaluate(async({tabId,documentId})=>chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},world:'ISOLATED',func:()=>{
-      const original=globalThis.__taboraOperation;globalThis.__bcbRestore=()=>{globalThis.__taboraOperation=original;};
-      globalThis.__taboraOperation=async input=>{const result=await original(input);if(input.op==='observe'){globalThis.__bcbDelayed=true;await new Promise(resolve=>setTimeout(resolve,600));}return result;};
+      const original=globalThis.__loefoOperation;globalThis.__bcbRestore=()=>{globalThis.__loefoOperation=original;};
+      globalThis.__loefoOperation=async input=>{const result=await original(input);if(input.op==='observe'){globalThis.__bcbDelayed=true;await new Promise(resolve=>setTimeout(resolve,600));}return result;};
     }}),{tabId:opened.tabId,documentId:observation.binding.documentId});
     const pending=tool('browser_state',{sessionId});
     for(let index=0;index<100;index++){const ready=await worker.evaluate(async({tabId,documentId})=>(await chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},world:'ISOLATED',func:()=>!!globalThis.__bcbDelayed}))[0].result,{tabId:opened.tabId,documentId:observation.binding.documentId});if(ready)break;await new Promise(resolve=>setTimeout(resolve,10));}
@@ -136,7 +136,7 @@ export async function extraProbe({kind,packet,endpoint,context,tool,connect,sess
     assert('write_started_once',count===1);assert('timeout_or_abort_injected',performance.now()-started>=2900);assert('unknown_reported',result.data?.dispatch==='unknown');assert('no_replay',replay.error&&replay.data?.code==='stale_site_tool'&&await page.evaluate(()=>globalThis.probeSiteCalls)===1);
   }
   if(kind==='legacy_protocol'){
-    const child=spawn(process.execPath,[path.join(root,'dist/host/mcp.js')],{windowsHide:true,env:{...process.env,TABORA_STATE_DIR:endpoint.state_directory},stdio:['pipe','pipe','ignore']});let buffer='',next=0;const pending=new Map();
+    const child=spawn(process.execPath,[path.join(root,'dist/host/mcp.js')],{windowsHide:true,env:{...process.env,LOEFO_STATE_DIR:endpoint.state_directory},stdio:['pipe','pipe','ignore']});let buffer='',next=0;const pending=new Map();
     child.stdout.on('data',data=>{buffer+=data.toString();let end;while((end=buffer.indexOf('\n'))>=0){const message=JSON.parse(buffer.slice(0,end));buffer=buffer.slice(end+1);pending.get(message.id)?.(message);pending.delete(message.id);}});
     const call=(method,params)=>new Promise((resolve,reject)=>{const id=++next,timer=setTimeout(()=>reject(Error('Legacy probe timeout')),5000);pending.set(id,message=>{clearTimeout(timer);resolve(message);});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});
     try{const init=await call('initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'independent-legacy-probe',version:'1'}});child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized'})+'\n');const tools=await call('tools/list',{});transcript.push({probe:'legacy_handshake',init,toolCount:tools.result.tools.length});assert('legacy_handshake_exercised',init.result.protocolVersion==='2025-03-26');assert('framing_valid',init.jsonrpc==='2.0'&&tools.jsonrpc==='2.0');assert('new_client_contract_preserved',tools.result.tools.some(tool=>tool.name==='browser_state'));}finally{child.stdin.end();await new Promise(resolve=>child.once('close',resolve));}

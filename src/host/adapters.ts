@@ -38,8 +38,8 @@ export async function runAdapter(request: DecisionRequest, config: ProviderConfi
     const { Codex } = await import('@openai/codex-sdk');
     const proxy = await createCodexProxy(apiKey,controller.signal,testFetch,{request,model:config.model});
     try {
-      const transport:NonNullable<import('@openai/codex-sdk').CodexOptions['config']>={model_provider:'tabora_browser',model_providers:{tabora_browser:{name:'Tabora Browser decision transport',base_url:proxy.url,wire_api:'responses',env_key:'TABORA_PROVIDER_TOKEN',supports_websockets:false,request_max_retries:0,stream_max_retries:0}}};
-      const codex = new Codex({apiKey:proxy.token,env:{...process.env as Record<string,string>,CODEX_HOME:path.join(directory,'codex'),TABORA_PROVIDER_TOKEN:proxy.token},config:{
+      const transport:NonNullable<import('@openai/codex-sdk').CodexOptions['config']>={model_provider:'loefo_browser',model_providers:{loefo_browser:{name:'Loefo Browser decision transport',base_url:proxy.url,wire_api:'responses',env_key:'LOEFO_PROVIDER_TOKEN',supports_websockets:false,request_max_retries:0,stream_max_retries:0}}};
+      const codex = new Codex({apiKey:proxy.token,env:{...process.env as Record<string,string>,CODEX_HOME:path.join(directory,'codex'),LOEFO_PROVIDER_TOKEN:proxy.token},config:{
         ...transport,
         features:{shell_tool:false,unified_exec:false,multi_agent:false,apps:false,hooks:false,remote_plugin:false,shell_snapshot:false},
         web_search:'disabled',analytics:{enabled:false},

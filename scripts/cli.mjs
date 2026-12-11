@@ -31,14 +31,14 @@ try {
     else{process.argv=[process.argv[0],path.join(payload,'scripts/browser.mjs'),...args];await import('./browser.mjs');}
   }
   else if(command==='install') {
-    const result=await install(payload,options.root??path.join(process.env.LOCALAPPDATA,'Programs/TaboraBrowser'),options);
+    const result=await install(payload,options.root,options);
     const identities=await extensionIdentities(result.version);
     console.log(JSON.stringify({installed:!result.status,status:result.status,updateId:result.updateId,root:result.root,extensionId:identities[result.config.installKind],extensionChannel:result.config.installKind,extensionDirectory:result.config.installKind==='unpacked'?path.join(result.root,'extension-unpacked'):undefined,nextStep:result.status?'Use update status to verify completion; reconnect MCP when requested.':result.config.installKind==='store'?'Install the matching published Store extension, complete browser consent and reconnect MCP.':'Load unpacked once in the intended Chrome profile; reconnect your MCP client.'}));
   } else if(['doctor','repair','uninstall','uninstall-check','update','mcp-config','extension-channel'].includes(command)) {
-    const root=options.root??process.env.TABORA_INSTALL_ROOT;if(!root)throw new Error('installed_root_required');
-    const installed=await installation(root);process.env.TABORA_INSTALL_ROOT=installed.root;process.env.TABORA_STATE_DIR=installed.config.stateDir;
+    const root=options.root??process.env.LOEFO_INSTALL_ROOT??process.env.TABORA_INSTALL_ROOT;if(!root)throw new Error('installed_root_required');
+    const installed=await installation(root);process.env.LOEFO_INSTALL_ROOT=process.env.TABORA_INSTALL_ROOT=installed.root;process.env.LOEFO_STATE_DIR=process.env.TABORA_STATE_DIR=installed.config.stateDir;
     if(command==='doctor')console.log(JSON.stringify(await doctor(root,options.requireProfile)));
-    if(command==='mcp-config')console.log(JSON.stringify({mcpServers:{'tabora-browser':{command:path.join(installed.root,'tabora.exe'),args:['mcp']}}},null,2));
+    if(command==='mcp-config')console.log(JSON.stringify({mcpServers:{[installed.config.product==='tabora-browser'?'tabora-browser':'loefo']:{command:path.join(installed.root,'loefo.exe'),args:['mcp']}}},null,2));
     if(command==='extension-channel')console.log(JSON.stringify(await switchExtensionChannel(root,options.extensionChannel)));
     if(command==='repair'){
       const {updateCli}=await import(pathToFileURL(path.join(payload,'dist/host/update-worker.js')).href);
@@ -51,6 +51,6 @@ try {
       const {updateCli}=await import(pathToFileURL(path.join(payload,'dist/host/update-worker.js')).href);console.log(JSON.stringify(await updateCli(options.operation??'check',options.updateId,options.ticket)));
     }
   } else if(command==='version') {console.log(await (await import('node:fs/promises')).readFile(path.join(payload,'dist/build-info.json'),'utf8'))}
-  else if(command==='help')console.log('Tabora: install [--root PATH] [--state-dir PATH] [--auto-update|--notify-only|--no-updates] [--channel stable|preview] [--extension-channel unpacked|store] [--migrate-from CHECKOUT] | extension-channel store|unpacked [--root PATH] | mcp | mcp-config | doctor [--require-profile] | repair | uninstall | browser install|start|stop|status ... | update check|prepare|apply|status|recover [UPDATE_ID] [TICKET]');
+  else if(command==='help')console.log('Loefo: install [--root PATH] [--state-dir PATH] [--auto-update|--notify-only|--no-updates] [--channel stable|preview] [--extension-channel unpacked|store] [--migrate-from CHECKOUT] | extension-channel store|unpacked [--root PATH] | mcp | mcp-config | doctor [--require-profile] | repair | uninstall | browser install|start|stop|status ... | update check|prepare|apply|status|recover [UPDATE_ID] [TICKET]');
   else throw new Error('unknown_cli_command');
-} catch(error) {console.error(/^\w+(?::[^\r\n]*)?$/.test(error.message)?error.message:'tabora_command_failed');process.exitCode=1;}
+} catch(error) {console.error(/^\w+(?::[^\r\n]*)?$/.test(error.message)?error.message:'loefo_command_failed');process.exitCode=1;}

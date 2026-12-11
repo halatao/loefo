@@ -1,3 +1,4 @@
+import { setting } from './environment.js';
 import { createServer } from 'node:net';
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -49,7 +50,7 @@ const server=createServer(socket=>{
     }
     if(role==='mcp'){
       if(command.startsWith('maintenance.')){
-        if(!process.env.TABORA_INSTALL_ROOT)throw new PilotError('installed_root_required');
+        if(!setting('INSTALL_ROOT'))throw new PilotError('installed_root_required');
         if(command==='maintenance.health')return {build:buildInfo,profiles:await router.maintenance('update.status')};
         const id=updateId.parse(payload?.updateId),status=await installationUpdates.status(id);
         if(!['scheduled','waiting_for_idle','applying','health_check','recovery_required'].includes(status.status))throw new PilotError('update_not_scheduled');

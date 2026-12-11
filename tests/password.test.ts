@@ -14,7 +14,7 @@ const binding={origin:'https://example.test',documentId:'document-one',tabId:1};
 const account={label:'Synthetic',username:'fixture@example.test'};
 const prepare={stateVersion:'state',account};
 async function fixture(t:any){
-  const directory=await mkdtemp(path.join(os.tmpdir(),'tabora-password-'));
+  const directory=await mkdtemp(path.join(os.tmpdir(),'loefo-password-'));
   let key:Buffer;const protector={protect:async(b:Buffer)=>{key=Buffer.from(b);return Buffer.from('test-only-key');},unprotect:async()=>Buffer.from(key)};
   const file=path.join(directory,'vault.json'),vault=new Vault(file,protector),service=new HostService(vault,directory);
   t.after(async()=>{await service.close();key?.fill(0);assert.equal(path.dirname(directory),os.tmpdir());await rm(directory,{recursive:true,force:true});});

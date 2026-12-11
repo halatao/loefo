@@ -13,6 +13,11 @@ await mkdir(base,{recursive:true});const directory=await mkdtemp(path.join(base,
 const root=path.join(directory,'app'),state=path.join(directory,'state'),target=path.join(directory,'next-payload');
 try{
   const old=await install(payload,root,{stateDir:state,registration(){},...(store?{extensionChannel:'store'}:{})});
+  // Reproduce a legacy stable root whose updater changes only the version pointer.
+  if(!store){
+    await atomicJson(path.join(root,'installation.json'),{...old.config,product:'tabora-browser'});
+    await rm(path.join(root,'loefo.exe'));
+  }
   if(store)await cp(path.join(payload,'dist/extension'),path.join(root,'extension-unpacked'),{recursive:true,errorOnExist:true,force:false});
   const oldBuild=await json(path.join(payload,'dist/build-info.json'));const parts=oldBuild.version.split('.').map(Number);parts[2]++;
   const next={...oldBuild,version:parts.join('.'),fingerprint:createHash('sha256').update(oldBuild.fingerprint+'-synthetic-update-fixture').digest('hex')};
@@ -34,7 +39,7 @@ try{
   const current=await installation(root);assert.equal(current.config.current,descriptor.versionId);assert.equal(current.config.previous,old.config.current);assert.equal(current.config.stateDir,old.config.stateDir);assert.equal(current.config.installKind,store?'store':'unpacked');
   assert.equal((await json(path.join(root,'extension-unpacked/manifest.json'))).version,next.version);
   const reported=JSON.parse((await exec(path.join(root,'tabora.exe'),['version'],{windowsHide:true})).stdout);assert.equal(reported.fingerprint,next.fingerprint);
-  const doctor=JSON.parse((await exec(path.join(root,'tabora.exe'),['doctor'],{windowsHide:true,timeout:120000})).stdout);assert(doctor.mcp);assert.equal(doctor.profileConnected,false);assert.equal(status.extensionVerified,false,'no connected profile is not a verified extension');
+  const doctor=JSON.parse((await exec(path.join(root,'loefo.exe'),['doctor'],{windowsHide:true,timeout:120000})).stdout);assert(doctor.mcp);assert.equal(doctor.profileConnected,false);assert.equal(status.extensionVerified,false,'no connected profile is not a verified extension');
   assert.equal((await lstat(path.join(root,'versions',old.config.current))).isDirectory(),true);await assert.rejects(lstat(path.join(root,'update.lock')));
   console.log('PASS: real packaged updater stages an offline synthetic release, switches immutable versions and stable extension files, shuts down/restarts the real broker, verifies the new host and retains rollback/data identity. Offline browser verification remains explicitly pending. No user registry/profile changed.');
 }finally{

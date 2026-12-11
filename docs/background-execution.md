@@ -12,7 +12,7 @@ Safe/Risk/Read-only restrictions and existing profile/session ownership still ap
 An executor interaction owns a short, private CDP lease for the exact tab:
 
 1. Revalidate ownership, mode, cancellation and document binding before attachment.
-2. Attach only Tabora's debugger; never detach a competing debugger.
+2. Attach only Loefo's debugger; never detach a competing debugger.
 3. Enable `Emulation.setFocusEmulationEnabled` before DOM preparation and privacy
    masks, making the renderer act focused/visible without desktop activation.
 4. Start a fixed `Page.startScreencast` stream (`jpeg`, quality 0, max 1 x 1 pixel).
@@ -49,7 +49,7 @@ session. `browser_state` and ordinary reads do not acquire it.
   enables CDP focus emulation independently of its explicit bring-to-front method.
 - [Nanobrowser page implementation](https://github.com/nanobrowser/nanobrowser/blob/master/src/background/browser/page.ts)
   attaches Puppeteer to the exact extension tab and uses page-target screenshots.
-  Tabora retains fixed commands and document-bound targets rather than importing
+  Loefo retains fixed commands and document-bound targets rather than importing
   its arbitrary page-evaluation or shadow-DOM modification paths.
 - [Chromium Page handler](https://chromium.googlesource.com/chromium/src/+/refs/heads/main/content/browser/devtools/protocol/page_handler.cc)
   implements target screenshot capture and StartScreencast/StopScreencast through
@@ -69,7 +69,7 @@ Checks cover DOM action, native mouse, native fill/key, hover, HTML drag/drop,
 masked target screenshot, capture-bound canvas click, competing debugger refusal,
 minimized-window execution and same-tab navigation. The witness user tab stays
 active, retains its editor value, and receives no tab-activation events during
-execution. Run with `TABORA_BACKGROUND_HEADFUL=1` for a normal window.
+execution. Run with `LOEFO_BACKGROUND_HEADFUL=1` for a normal window.
 
 The report at `reports/background/latest.json` includes six balanced warm pairs
 of identical active/background native commits, excluding observation/preparation

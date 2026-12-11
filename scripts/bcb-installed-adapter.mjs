@@ -10,7 +10,7 @@ if(visualProvider&&!['codex-sdk','claude-sdk'].includes(visualProvider))throw Er
 const client=new Client({name:'bcb-installed-chrome',version:'2'});let sessionId,result;
 const tool=async(name,args={})=>{const response=await client.callTool({name,arguments:args});const value=JSON.parse(response.content.find(item=>item.type==='text').text);if(response.isError)throw Object.assign(Error(value.code),{code:value.code});return value;};
 try{
-  await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(root,'dist/host/mcp.js')],env:{...process.env,TABORA_FILE_ROOTS:JSON.stringify([packet.workspace])},stderr:'ignore'}));
+  await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(root,'dist/host/mcp.js')],env:{...process.env,LOEFO_FILE_ROOTS:JSON.stringify([packet.workspace])},stderr:'ignore'}));
   const profile=(await tool('browser_profiles')).find(item=>item.id===profileId);
   if(!profile||profile.mode!=='safe'||!['typesafe-jev','codex-sdk','claude-sdk'].includes(profile.activeProvider))throw Object.assign(Error('profile_configuration_changed'),{code:'profile_configuration_changed'});
   const session=await tool('browser_session_create',{profileId,name:'BCB timed '+packet.task.id,allowedOrigins:packet.allowed_origins});sessionId=session.id;

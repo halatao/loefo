@@ -1,7 +1,7 @@
-![Tabora Browser — your browser, your agent, your choice](assets/readme-banner.svg)
+![Loefo — tools for agents to use your browser and desktop](assets/readme-banner.svg)
 
 <p align="center">
-  <a href="https://github.com/halatao/tabora-browser/actions/workflows/ci.yml"><img src="https://github.com/halatao/tabora-browser/actions/workflows/ci.yml/badge.svg" alt="Windows checks"></a>
+  <a href="https://github.com/halatao/tabora-browser/actions/workflows/ci.yml"><img src="https://github.com/halatao/tabora-browser/actions/workflows/ci.yml/badge.svg" alt="Browser checks on Windows"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-b9e0cd?labelColor=101c19" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/platform-Windows-92afa1?labelColor=101c19" alt="Platform: Windows">
   <img src="https://img.shields.io/badge/status-preview-e7b477?labelColor=101c19" alt="Status: preview">
@@ -15,11 +15,18 @@
   <a href="docs/technical-reference.md">Technical reference</a>
 </p>
 
-**Let your AI agent work in your browser, with the model you choose.**
+# Loefo
 
-Tabora connects local AI agents to Chrome, Edge or a managed Chromium profile through MCP. The extension reads pages and executes browser actions; a small local host connects the agent, profiles and optional encrypted vault.
+Loefo gives an agent tools to work in a browser or desktop session you already have. Install the module for the session you want to control. Your agent chooses the task and calls the tools through MCP.
 
-Use your connected Codex or Claude agent directly, or let Tabora's internal controller use a selected decision provider. The everyday controls stay simple: **mode, provider, model and vault**.
+| Module | Availability | What it controls |
+| --- | --- | --- |
+| **Loefo Browser** | Windows preview | A Chrome or Edge profile. An optional managed Chromium profile is also available. |
+| **Loefo Desktop** | Planned for Linux | Applications in the user's graphical session. |
+
+## Loefo Browser
+
+Loefo Browser is the new name for Tabora Browser. The extension reads pages and executes actions in your selected browser profile. A local host connects it to Codex or Claude through MCP and can store credentials in an optional encrypted vault. Existing installations can keep using the same profile and MCP tools. [Rename and compatibility](docs/browser-rename.md)
 
 > [!NOTE]
 > Windows preview. The extension UI is currently in Czech; MCP descriptions are in English. MIT licensed. Not yet published to the Chrome Web Store.
@@ -41,25 +48,25 @@ Coverage depends on the page and operation. See the [capability matrix](docs/cap
 
 **Source installation:** Windows 10/11, Git and Node.js **22.13+**. No administrator rights required. Keep the checkout in a permanent directory.
 
-**Standalone preview:** Windows x64 ZIP packages include their own runtime and `tabora.exe install`; end users do not need Git or Node. Check [preview releases](https://github.com/halatao/tabora-browser/releases) for available packages. Their release manifests are signed with the public Ed25519 root embedded in Tabora. See [packaged installation, updates and release operations](docs/distribution.md). Chrome Web Store publishing and the stable Windows installer remain separate publisher gates.
+**Standalone preview.** Windows x64 ZIP packages include their own runtime. Download the Windows x64 ZIP from [preview releases](https://github.com/halatao/tabora-browser/releases). The package verifies signed release manifests with its embedded Ed25519 public key. If the ZIP predates Loefo and contains only `tabora.exe`, use that filename in the command below. See [packaged installation and updates](docs/distribution.md).
 
 Download the Windows x64 ZIP, extract it and run this from the extracted folder to receive future preview updates automatically:
 
 ```powershell
-.\tabora.exe install --channel preview --auto-update
+.\loefo.exe install --channel preview --auto-update
 ```
 
-In your Chrome/Edge profile, enable Developer mode and use **Load unpacked** once, selecting the installed `extension-unpacked` directory printed by setup. Updates verify signed releases and wait for idle tasks before replacing the host and unpacked extension. Reconnect your MCP client when requested; Chrome may require consent if permissions change. Without `--auto-update`, Tabora only notifies about updates. See [update behavior and existing installations](docs/distribution.md#automatic-preview-updates).
+In your Chrome/Edge profile, enable Developer mode and use **Load unpacked** once, selecting the installed `extension-unpacked` directory printed by setup. Updates verify signed releases and wait for idle tasks before replacing the host and unpacked extension. Reconnect your MCP client when requested; Chrome may require consent if permissions change. Without `--auto-update`, Loefo only notifies about updates. See [update behavior and existing installations](docs/distribution.md#automatic-preview-updates).
 
-### Recommended: a dedicated browser profile
+### Source installation for your existing Chrome or Edge profile
 
 ```powershell
-git clone https://github.com/halatao/tabora-browser.git
-cd tabora-browser
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Managed -Client auto
+git clone https://github.com/halatao/tabora-browser.git loefo
+cd loefo
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Client auto
 ```
 
-Setup installs dependencies, builds Tabora, registers its local host and available Codex/Claude MCP clients, and opens a dedicated Chromium profile with the extension loaded. **Restart your MCP client** afterward.
+Setup installs dependencies, builds the browser module and registers the local host with the available Codex or Claude Code CLI. Open `chrome://extensions` or `edge://extensions` in the intended profile, enable **Developer mode**, choose **Load unpacked** and select `dist/extension` from the checkout. Open the **Loefo Browser** side panel. A new profile starts in Safe mode with MCP enabled and the vault off. **Restart your MCP client** after registration.
 
 Verify the connection:
 
@@ -70,20 +77,15 @@ npm run doctor -- --require-profile
 Model API keys are not required when the connected agent chooses actions through MCP.
 
 <details>
-<summary><strong>Use your existing Chrome or Edge profile</strong></summary>
+<summary><strong>Use a dedicated managed Chromium profile</strong></summary>
 
-Run setup without `-Managed`:
+From the checkout, run setup with the managed option:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Client auto
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1 -Managed -Client auto
 ```
 
-1. Open `chrome://extensions` or `edge://extensions` in the intended profile.
-2. Enable **Developer mode**, choose **Load unpacked**, and select `dist/extension` from this checkout.
-3. Open Tabora's side panel. The host connects automatically; new profiles start in Safe mode with MCP enabled and the vault off.
-4. Run `npm run doctor -- --require-profile`.
-
-Chrome handles installation/update permission consent. Profile names are detected from local metadata; if several profiles match, the panel asks you to choose once. Explicit MCP revocation is preserved.
+Setup downloads the matching Playwright Chromium build and opens a separate profile with the extension loaded. Restart your MCP client and run `npm run doctor -- --require-profile`.
 
 </details>
 
@@ -106,9 +108,9 @@ Use `-Client claude`, `both` or `none` for explicit registration. `auto` registe
 | --- | --- | --- |
 | **Safe** · default | A separate workspace per task | Its own new tabs in a named group, normally in an existing window. |
 | **Risk / Takeover** | Continuing work in an open page | Existing permitted tabs, with one session owning a tab at a time. |
-| **Read only** | Research and extraction | Readable content; Tabora rejects writes. |
+| **Read only** | Research and extraction | Readable content; Loefo rejects writes. |
 
-Safe shares the profile's cookies and website logins; it is not incognito. Read only prevents Tabora writes, while the website's own JavaScript can still run. Changing modes invalidates prepared actions.
+Safe shares the profile's cookies and website logins; it is not incognito. Read only prevents Loefo writes, while the website's own JavaScript can still run. Changing modes invalidates prepared actions.
 
 ## Choose who decides
 
@@ -128,7 +130,7 @@ Agents can also [configure the decision model through MCP](docs/technical-refere
 
 **Off by default.** Enable and explicitly unlock it in the panel.
 
-MCP agents can [prepare, fill and confirm a password change](docs/password-changes.md) without receiving its value. Failed or uncertain changes keep the original credential active. The Tabora vault is separate from your agent application's credential vault.
+MCP agents can [prepare, fill and confirm a password change](docs/password-changes.md) without receiving its value. Failed or uncertain changes keep the original credential active. The Loefo vault is separate from your agent application's credential vault.
 
 - Save credentials **per profile**, or explicitly share them across profiles.
 - Unlock each profile once per Windows sign-in. Idle time, closing the panel/browser, and host reconnects do not require unlocking again. Manual lock or disabling the vault clears remembered access; sign-out and reboot require a new unlock.
@@ -177,7 +179,7 @@ npm run doctor -- --require-profile
 
 To update, stop managed profiles, run `git pull --ff-only` and rerun setup. Reload unpacked extensions in ordinary Chrome/Edge profiles. Keep the installed checkout at its original path.
 
-Tabora checks for new versions during MCP use and gives your agent an update notice for the current chat. Ask it to run `browser_update_check` for the installed channel and safe next step. Standalone packages add verified prepare/apply/status tools; source checkouts retain the manual workflow. [Update instructions](docs/updates.md) · [Standalone distribution](docs/distribution.md) · [Background execution and diagnostics](docs/background-reliability.md) · [Validation and timings](docs/background-validation-2026-11-03.md).
+Loefo checks for new versions during MCP use and gives your agent an update notice for the current chat. Ask it to run `browser_update_check` for the installed channel and safe next step. Standalone packages add verified prepare/apply/status tools; source checkouts retain the manual workflow. [Update instructions](docs/updates.md) · [Standalone distribution](docs/distribution.md) · [Background execution and diagnostics](docs/background-reliability.md) · [Validation and timings](docs/background-validation-2026-11-03.md).
 
 [Data locations, removal and troubleshooting](docs/technical-reference.md#data-updates-and-removal)
 

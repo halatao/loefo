@@ -15,7 +15,7 @@ try{
   await cp('dist/extension',extension,{recursive:true});
   const manifest=JSON.parse(await readFile(path.join(extension,'manifest.json'),'utf8'));
   manifest.host_permissions=['https://fixture.test/*'];await writeFile(path.join(extension,'manifest.json'),JSON.stringify(manifest));
-  context=await chromium.launchPersistentContext(path.join(fixture,'browser'),{channel:'chromium',headless:true,viewport:{width:1280,height:800},deviceScaleFactor:1,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,TABORA_STATE_DIR:path.join(fixture,'state'),TABORA_BROWSER_NAME:'Ukázkový profil'}});
+  context=await chromium.launchPersistentContext(path.join(fixture,'browser'),{channel:'chromium',headless:true,viewport:{width:1280,height:800},deviceScaleFactor:1,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,LOEFO_STATE_DIR:path.join(fixture,'state'),LOEFO_BROWSER_NAME:'Ukázkový profil'}});
   const id=(await readFile('extension-id.txt','utf8')).trim(),panel=await context.newPage();
   await panel.goto(`chrome-extension://${id}/panel.html`);
   await panel.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Lokální host připojený',undefined,{timeout:30000});
@@ -24,11 +24,11 @@ try{
     await panel.waitForFunction(async expected=>(await chrome.runtime.sendMessage({command:'status'})).data?.profile.mode===expected,mode);
     const status=await panel.evaluate(()=>chrome.runtime.sendMessage({command:'status'}));
     assert.equal(status.data.profile.mode,mode);assert.equal(status.data.profile.vaultEnabled,false);assert.equal(status.data.profile.activeProvider,'agent');
-    await panel.screenshot({path:path.join(output,`tabora-${mode}-1280x800.png`),omitBackground:false});
+    await panel.screenshot({path:path.join(output,`loefo-${mode}-1280x800.png`),omitBackground:false});
   }
   const icon=createCanvas(128,128),image=await loadImage('src/extension/icon.png');
   icon.getContext('2d').drawImage(image,0,0,128,128);await writeFile(path.join(output,'icon-128.png'),icon.toBuffer('image/png'));
-  await writeFile(path.join(output,'provenance.json'),JSON.stringify({schema:1,build:JSON.parse(await readFile('dist/build-info.json','utf8')),fixture:'isolated synthetic browser profile; real bundled panel and native host; external-agent provider; no customer data or credentials',screenshots:['tabora-safe-1280x800.png','tabora-readonly-1280x800.png'],icon:'existing extension artwork resized to 128x128'},null,2)+'\n');
+  await writeFile(path.join(output,'provenance.json'),JSON.stringify({schema:1,build:JSON.parse(await readFile('dist/build-info.json','utf8')),fixture:'isolated synthetic browser profile; real bundled panel and native host; external-agent provider; no customer data or credentials',screenshots:['loefo-safe-1280x800.png','loefo-readonly-1280x800.png'],icon:'existing extension artwork resized to 128x128'},null,2)+'\n');
   console.log('Store assets exported from the real panel in an isolated synthetic profile.');
 }finally{
   await context?.close();await new Promise(resolve=>setTimeout(resolve,3500));

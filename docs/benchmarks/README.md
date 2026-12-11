@@ -22,8 +22,8 @@ The [original failed online pilot](internet-2026-10-04.md) remains historical ev
 ## What we compare
 
 The primary comparison is **the complete product a user can run**: official
-ChatGPT/Codex browser control versus Tabora with a declared provider/model policy.
-Different models are allowed. Model selection and text/vision routing are Tabora
+ChatGPT/Codex browser control versus Loefo Browser with a declared provider/model policy.
+Different models are allowed. Model selection and text/vision routing are Loefo Browser
 features, not a fairness violation. Freeze the policy before evaluation; never
 select the fastest model retrospectively for each evaluation task. Report each
 fixed-model configuration separately, or test one predeclared routing policy.
@@ -35,7 +35,7 @@ product comparison. Likewise, model decision time is not end-to-end task time.
 ## Independent primary workload
 
 Use [WebArena-Verified](https://github.com/ServiceNow/webarena-verified), maintained
-outside Tabora. Its upstream dataset and deterministic evaluators cover 812
+outside Loefo. Its upstream dataset and deterministic evaluators cover 812
 tasks; the published Hard subset contains 258 tasks. Prefer the full dataset.
 The complete Hard subset is an acceptable explicitly named smaller evaluation;
 it is not a representative random sample of all 812 tasks.
@@ -61,7 +61,7 @@ The current local BrowserGym bridge is an instrumented upstream integration,
 **not a WebArena-Verified evaluator integration or a leaderboard submission**.
 A development WebArena-Verified bridge now captures live HAR and invokes the
 unchanged, pinned upstream evaluator (1.2.3). It currently deploys only the
-original shopping-admin application and delivers RETRIEVE goals to Tabora;
+original shopping-admin application and delivers RETRIEVE goals to Loefo Browser;
 it is not a complete 812-task runner. Failed setup/capture attempts are retained.
 No matched official/Jev/Codex product score is available yet. Infrastructure,
 all participant adapters, reset isolation and evidence must be verified before
@@ -171,7 +171,7 @@ artifacts do not independently prove their contents. This export supports
 independent arithmetic, not independent replication of the runs. It is expressly
 authorized public benchmark documentation; private runtime reports stay ignored.
 
-Recalculate using Node.js already required by Tabora (no model or browser needed):
+Recalculate using Node.js already required by Loefo Browser (no model or browser needed):
 
 ```powershell
 node docs/benchmarks/summarize.mjs
@@ -180,5 +180,5 @@ node --test tests/benchmark-summary.test.mjs
 
 The output includes every exported text/vision failure and labels the overlap
 exploratory. Task/seed equality alone does not establish matched environments.
-There is presently **no independently replicated claim that Tabora beats the
+There is presently **no independently replicated claim that Loefo Browser beats the
 official product overall**. The available evidence motivates that comparison.

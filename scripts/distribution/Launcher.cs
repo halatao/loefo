@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 using System.Text;
 using System.Threading.Tasks;
 
-class TaboraLauncher {
+class LoefoLauncher {
     static async Task Pump(Stream source, Stream destination) {
         byte[] buffer = new byte[32768]; int count;
         while ((count = await source.ReadAsync(buffer, 0, buffer.Length)) > 0) {
@@ -41,8 +41,8 @@ class TaboraLauncher {
                 string current = (string)config["current"];
                 if (!Regex.IsMatch(current, @"^\d+\.\d+\.\d+-[a-f0-9]{16}$")) throw new Exception("invalid_installation");
                 version = Path.Combine(root, "versions", current);
-                start.EnvironmentVariables["TABORA_INSTALL_ROOT"] = root;
-                start.EnvironmentVariables["TABORA_STATE_DIR"] = (string)config["stateDir"];
+                start.EnvironmentVariables["LOEFO_INSTALL_ROOT"] = start.EnvironmentVariables["TABORA_INSTALL_ROOT"] = root;
+                start.EnvironmentVariables["LOEFO_STATE_DIR"] = start.EnvironmentVariables["TABORA_STATE_DIR"] = (string)config["stateDir"];
             }
             start.FileName = Path.Combine(version, "runtime", "node.exe");
             start.Arguments = Quote(Path.Combine(version, "scripts", "cli.mjs"));
@@ -58,6 +58,6 @@ class TaboraLauncher {
                 Task errors = Pump(process.StandardError.BaseStream, Console.OpenStandardError());
                 process.WaitForExit(); Task.WaitAll(output, errors); return process.ExitCode;
             }
-        } catch { Console.Error.WriteLine("Tabora launcher failed. Run the installer repair or check installation.json."); return 1; }
+        } catch { Console.Error.WriteLine("Loefo launcher failed. Run the installer repair or check installation.json."); return 1; }
     }
 }

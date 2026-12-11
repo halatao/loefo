@@ -7,7 +7,7 @@ import {Vault} from '../src/host/vault.js';
 import {HostService} from '../src/host/service.js';
 
 test('real host decision boundary redacts synthetic vault credentials before the controlled provider sink',async()=>{
-  const directory=await mkdtemp(path.join(os.tmpdir(),'tabora-export-'));
+  const directory=await mkdtemp(path.join(os.tmpdir(),'loefo-export-'));
   // An in-memory OS protector is confined to this synthetic test process.
   let protectedKey:Buffer|undefined;
   const vault=new Vault(path.join(directory,'vault.json'),{protect:async key=>{protectedKey=Buffer.from(key);return Buffer.from('test-key-handle');},unprotect:async()=>Buffer.from(protectedKey!)});

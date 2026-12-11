@@ -4,17 +4,17 @@ This worksheet prepares the Chrome Web Store form. The publisher reviews its fin
 
 ## Data categories
 
-Tabora handles the pages and files selected for user-authorized tasks. MCP observations and selected-provider requests can leave the device. Local-only handling still needs disclosure under the Store's [user-data guidance](https://developer.chrome.com/docs/webstore/user_data/).
+Loefo handles the pages and files selected for user-authorized tasks. MCP observations and selected-provider requests can leave the device. Local-only handling still needs disclosure under the Store's [user-data guidance](https://developer.chrome.com/docs/webstore/user_data/).
 
 | Store category | Relevant handling |
 | --- | --- |
 | Personally identifiable information | Profile labels, website credentials' usernames and user-selected page/form/file content. |
-| Health information | May occur in a user-selected document or page; Tabora has no separate medical record collection service. |
+| Health information | May occur in a user-selected document or page; Loefo has no separate medical record collection service. |
 | Financial/payment information | May occur in a user-selected statement, purchase page, table or uploaded document. |
 | Authentication information | Optional encrypted vault and configured provider credentials. Normal vault tools return metadata; filling uses the bound HTTPS origin. |
 | Personal communications | User-selected messages, mail, chat pages and documents can be observed and sent to the selected agent. |
-| Location | Selected pages/files may contain addresses or location data. Remote providers receive normal connection metadata. Tabora does not request geolocation permission. |
-| Web history | Controlled-tab URLs/titles and task evidence; Tabora does not request Chrome's history database permission. |
+| Location | Selected pages/files may contain addresses or location data. Remote providers receive normal connection metadata. Loefo does not request geolocation permission. |
+| Web history | Controlled-tab URLs/titles and task evidence; Loefo does not request Chrome's history database permission. |
 | User activity | Requested action receipts, action diagnostics and timings; this does not mean recording all manual mouse or keyboard activity. |
 | Website content | Requested text, tables, forms, supported frames, images/screenshots and documents. |
 

@@ -12,7 +12,7 @@ let input='';for await(const chunk of process.stdin){input+=chunk;if(input.lengt
 // Chromium's Windows native-host launch can fail with deeply nested user-data paths.
 // Keep disposable browser state separate from the task's approved file workspace.
 const packet=JSON.parse(input),stateBase=path.join(root,'.test-state');await mkdir(stateBase,{recursive:true});const state=await mkdtemp(path.join(stateBase,'bcb-'));
-const env={...process.env,TABORA_STATE_DIR:state,TABORA_FILE_ROOTS:JSON.stringify([packet.workspace])};
+const env={...process.env,LOEFO_STATE_DIR:state,LOEFO_FILE_ROOTS:JSON.stringify([packet.workspace])};
 async function bundleHash(){const hash=createHash('sha256');async function visit(directory){for(const file of (await readdir(directory,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))){const filename=path.join(directory,file.name);if(file.isDirectory())await visit(filename);else if(file.isFile())hash.update(path.relative(root,filename)).update('\0').update(await readFile(filename));}}await visit(path.join(root,'dist'));hash.update(await readFile(import.meta.filename));return hash.digest('hex');}
 const sourceHash=await bundleHash(),setupStarted=performance.now();let setupMs=0,browserVersion;
 let client,sessionId,result,context,connectedBrowser,setupStage='browser';
@@ -34,7 +34,7 @@ try{
   if(visualProvider&&visualProvider!==provider){if(!visualModel)throw Object.assign(Error('missing_visual_model'),{code:'missing_visual_model'});await rpc('configure',{provider:visualProvider,model:visualModel,connection:'sdk',timeoutMs:60000});}
   await rpc('profile.update',{activeProvider:provider,mode:existing?'takeover':packet.task.mode??'safe'});const status=await rpc('status');await panel.close();
   setupStage='mcp_connection';
-  client=new Client({name:'bcb-tabora-participant',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(root,'dist/host/mcp.js')],env,stderr:'ignore'}));
+  client=new Client({name:'bcb-loefo-participant',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.join(root,'dist/host/mcp.js')],env,stderr:'ignore'}));
   const tool=async(name,args={})=>{const reply=await client.callTool({name,arguments:args}),value=JSON.parse(reply.content.find(part=>part.type==='text').text);if(reply.isError)throw Object.assign(Error(value.code),{code:value.code});return value;};
   setupStage='session_setup';
   const session=await tool('browser_session_create',{profileId:status.profile.id,name:packet.task.goal.slice(0,80),allowedOrigins:packet.allowed_origins,allowPopups:!!packet.task.followPopups,siteTools:!!packet.task.site_tools});sessionId=session.id;

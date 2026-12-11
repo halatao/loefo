@@ -14,7 +14,7 @@ for (const browser of ['Google\\Chrome', 'Microsoft\\Edge', 'Chromium']) {
   const output = execFileSync('reg.exe', ['query', `HKCU\\Software\\${browser}\\NativeMessagingHosts\\com.tabora.browser`, '/ve'], { encoding: 'utf8', windowsHide: true });
   if (!output.toLowerCase().includes(path.join(root, 'dist/native-host/com.tabora.browser.json').toLowerCase())) throw new Error(`Native registration points to another checkout: ${browser}`);
 }
-const client = new Client({ name: 'tabora-doctor', version: '1.0.0' });
+const client = new Client({ name: 'loefo-doctor', version: '1.0.0' });
 const timer = setTimeout(() => { console.error('MCP health check timed out.'); process.exit(1); }, 30000);
 try {
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(root, 'dist/host/mcp.js')], env: process.env, stderr: 'pipe' }));
