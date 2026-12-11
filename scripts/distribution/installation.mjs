@@ -7,6 +7,8 @@ import {json, atomicJson, confined, plainDirectory,mapBounded,files} from './fil
 import {hashFile} from './release.mjs';
 import {compare} from './release.mjs';
 import {zip} from './archive.mjs';
+import {resolveStateDirectory} from '../state-directory.mjs';
+import {preserveExtensionPermissions} from './extension-permissions.mjs';
 import {extensionIdentities,hasUnpackedExtension} from './extension-identity.mjs';
 
 export async function installation(root,{allowMissingVersion=false}={}) {
@@ -124,7 +126,7 @@ export async function install(payload,root,{stateDir,policy,migrateFrom,registra
     if(stateDir&&path.resolve(stateDir).toLowerCase()!==path.resolve(old.stateDir).toLowerCase())throw new Error('migration_state_mismatch');
     requestedStateDir=old.requestedStateDir??old.stateDir;stateDir=old.stateDir;
   }
-  stateDir=path.resolve(stateDir??path.join(process.env.LOCALAPPDATA,'Loefo'));requestedStateDir=path.resolve(requestedStateDir??stateDir);
+  stateDir=path.resolve(stateDir??resolveStateDirectory(process.env,path.join(payload,'dist/native-host/state.json')));requestedStateDir=path.resolve(requestedStateDir??stateDir);
   await mkdir(stateDir,{recursive:true});
   // Resolve MSIX aliases using the same Windows handle-based resolver as source setup.
   const physical=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/resolve-state.ps1')],{env:{...process.env,LOEFO_PHYSICAL_INPUT:stateDir,TABORA_PHYSICAL_INPUT:stateDir},encoding:'utf8',windowsHide:true}).trim();
@@ -149,9 +151,23 @@ async function installBridgeLauncher(installed) {
   const source=path.join(installed.version,'loefo.exe'),target=path.join(installed.root,'loefo.exe');
   try{await copyFile(source,target,constants.COPYFILE_EXCL);}catch(error){if(error.code!=='EEXIST')throw error;}
 }
+async function restoreBridgePermissions(installed){
+  if(installed.config.product!=='tabora-browser'||!installed.config.previous)return;
+  let owner;
+  try{owner=await json(path.join(installed.root,'update.lock/owner.json'));}catch(error){if(error.code==='ENOENT')return;throw error;}
+  if(!/^[a-f0-9-]{36}$/.test(owner.id))throw new Error('update_not_owned');
+  const job=await json(path.join(installed.config.stateDir,'updates',owner.id,'journal.json'));
+  if(job.installationId!==installed.config.id||job.id!==owner.id)throw new Error('update_not_owned');
+  if(job.status!=='health_check'||job.checkpoint!=='pointer_switched'||job.versionId!==installed.config.current)return;
+  const previous=installed.config.previous;
+  if(!/^\d+\.\d+\.\d+-[a-f0-9]{16}$/.test(previous)||job.previousConfig?.current!==previous)throw new Error('update_not_owned');
+  if(!await hasUnpackedExtension(installed.root,installed.config.installKind))return;
+  await preserveExtensionPermissions(path.join(installed.root,'versions',previous,'dist/extension'),path.join(installed.root,'extension-previous-'+owner.id),path.join(installed.root,'extension-unpacked'));
+}
 export async function doctor(root,requireProfile=false) {
   const installed=await installation(root),validated=await validatePayload(installed.version);
   await installBridgeLauncher(installed);
+  await restoreBridgePermissions(installed);
   const child=spawn(path.join(root,'loefo.exe'),['mcp'],{env:process.env,windowsHide:true,stdio:['pipe','pipe','ignore']});
   let text='',next=0;const pending=new Map();
   const request=(method,params)=>new Promise((resolve,reject)=>{const id=++next;pending.set(id,{resolve,reject});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});

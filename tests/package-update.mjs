@@ -19,6 +19,8 @@ try{
     await rm(path.join(root,'loefo.exe'));
   }
   if(store)await cp(path.join(payload,'dist/extension'),path.join(root,'extension-unpacked'),{recursive:true,errorOnExist:true,force:false});
+  const scopedManifest=path.join(root,'extension-unpacked/manifest.json');
+  await atomicJson(scopedManifest,{...await json(scopedManifest),host_permissions:['https://example.test/*']});
   const oldBuild=await json(path.join(payload,'dist/build-info.json'));const parts=oldBuild.version.split('.').map(Number);parts[2]++;
   const next={...oldBuild,version:parts.join('.'),fingerprint:createHash('sha256').update(oldBuild.fingerprint+'-synthetic-update-fixture').digest('hex')};
   await cp(payload,target,{recursive:true});const changed=[];
@@ -38,6 +40,7 @@ try{
   assert.equal(status.status,'mcp_restart_required',JSON.stringify(status));
   const current=await installation(root);assert.equal(current.config.current,descriptor.versionId);assert.equal(current.config.previous,old.config.current);assert.equal(current.config.stateDir,old.config.stateDir);assert.equal(current.config.installKind,store?'store':'unpacked');
   assert.equal((await json(path.join(root,'extension-unpacked/manifest.json'))).version,next.version);
+  assert.deepEqual((await json(scopedManifest)).host_permissions,['https://example.test/*']);
   const reported=JSON.parse((await exec(path.join(root,'tabora.exe'),['version'],{windowsHide:true})).stdout);assert.equal(reported.fingerprint,next.fingerprint);
   const doctor=JSON.parse((await exec(path.join(root,'loefo.exe'),['doctor'],{windowsHide:true,timeout:120000})).stdout);assert(doctor.mcp);assert.equal(doctor.profileConnected,false);assert.equal(status.extensionVerified,false,'no connected profile is not a verified extension');
   assert.equal((await lstat(path.join(root,'versions',old.config.current))).isDirectory(),true);await assert.rejects(lstat(path.join(root,'update.lock')));

@@ -14,6 +14,7 @@ import {cleanupInstallation} from '../../scripts/distribution/cleanup.mjs';
 import {InstallationUpdates,updateId} from './installation-updates.js';
 import {connectBroker} from './broker-client.js';
 import {PilotError,safeCode} from '../shared.js';
+import {preserveExtensionPermissions} from '../../scripts/distribution/extension-permissions.mjs';
 import {compatibleExtension,hasUnpackedExtension} from '../../scripts/distribution/extension-identity.mjs';
 
 const sleep=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -115,6 +116,7 @@ async function apply(id:string){
     else{await cp(payload,staging,{recursive:true,errorOnExist:true,force:false});await rename(staging,version);}
     if(await hasUnpackedExtension(root,installed.config.installKind)) {
       const next=path.join(root,'extension-staging-'+id);await cp(path.join(version,'dist/extension'),next,{recursive:true,errorOnExist:true,force:false});
+      await preserveExtensionPermissions(path.join(installed.version,'dist/extension'),extension,next);
       await rename(extension,previous);oldMoved=true;await progress('applying',{checkpoint:'extension_old_moved'});
       await rename(next,extension);newMoved=true;await progress('applying',{checkpoint:'extension_replaced'});
     }
