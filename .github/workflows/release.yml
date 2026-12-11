@@ -43,6 +43,8 @@ jobs:
         run: npm run test:package -- release/payload
       - name: Test packaged offline update and broker generation change
         run: npm run test:package-update -- release/payload
+      - name: Restore the installed version after a failed health check
+        run: node tests/package-update.mjs release/payload --rollback
       - name: Test Store host update with retained unpacked files
         run: node tests/package-update.mjs release/payload --store
       - name: Build Windows installer
