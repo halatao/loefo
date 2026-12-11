@@ -4,7 +4,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {mkdir,readdir,readFile,writeFile,lstat,readlink,symlink,unlink,rename,cp,rmdir,rm} from 'node:fs/promises';
 import {createServer} from 'node:net';
-import {spawnSync} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {spawn,spawnSync} from 'node:child_process';
 
 const name='loefo-desktop';
 const versionPattern=/^\d+\.\d+\.\d+$/;
@@ -89,6 +90,43 @@ function setRegistration(p,add) {
   const args=add?['mcp','add',...scope,...(p.client==='claude'?['--transport','stdio']:[]),name,'--',launcher,'mcp']:['mcp','remove',name,...scope];
   if(invoke(p,args).status!==0||entry(p)!==(add?'matched':'missing'))throw new Error('Could not '+(add?'register ':'remove ')+name+' in '+p.client+'.');
 }
+const desktopEnvironment=['DISPLAY','XAUTHORITY','DBUS_SESSION_BUS_ADDRESS','AT_SPI_BUS_ADDRESS','XDG_RUNTIME_DIR','XDG_SESSION_TYPE','XDG_SESSION_ID','WAYLAND_DISPLAY','LANG','LC_ALL','LC_CTYPE'];
+
+async function configureCodex(p) {
+  // Codex filters the parent environment of stdio servers. Forward names so a new login selects its own display.
+  const child=spawn('codex',['app-server'],{env:p.env,cwd:home,stdio:['pipe','pipe','ignore']});
+  let failure;
+  child.on('error',error=>{failure=error;});child.stdin.on('error',error=>{failure=error;});
+  const timer=setTimeout(()=>child.kill(),20000);
+  const send=message=>child.stdin.write(JSON.stringify(message)+'\n');
+  try{
+    send({id:1,method:'initialize',params:{clientInfo:{name:'loefo-desktop-installer',version:'1.0'},capabilities:{experimentalApi:true}}});
+    for await(const line of createInterface({input:child.stdout})){
+      const message=JSON.parse(line);
+      if(![1,2,3].includes(message.id))continue;
+      if(message.error)throw new Error('Codex rejected the desktop environment configuration. Retry the installer.');
+      if(message.id===1){
+        send({method:'initialized'});
+        send({id:2,method:'config/read',params:{includeLayers:true}});
+      }else if(message.id===2){
+        const layer=message.result?.layers?.find(item=>item.name?.type==='user'&&!item.name.profile&&item.name.file===path.join(p.config,'config.toml'));
+        const server=layer?.config?.mcp_servers?.[name];
+        if(!layer?.version||server?.command!==launcher||server.args?.length!==1||server.args[0]!=='mcp')throw new Error('Loefo Desktop is not the selected user-level Codex server.');
+        const existing=server.env_vars??[];
+        if(!Array.isArray(existing)||existing.some(value=>typeof value!=='string'))throw new Error('Invalid Codex MCP env_vars.');
+        const missing=desktopEnvironment.filter(value=>!existing.includes(value));
+        if(!missing.length)return;
+        send({id:3,method:'config/value/write',params:{
+          keyPath:'mcp_servers.loefo-desktop.env_vars',mergeStrategy:'replace',value:[...existing,...missing],
+          filePath:layer.name.file,expectedVersion:layer.version
+        }});
+      }else if(message.result?.status==='ok')return;
+      else throw new Error('Codex MCP configuration changed. Retry the installer.');
+    }
+    throw new Error('Codex app-server could not configure stdio environment forwarding'+(failure?.code?': '+failure.code:'.'));
+  }finally{clearTimeout(timer);child.stdin.end();child.kill();}
+}
+
 async function linkStatus(location,target) {
   const file=await stat(location);
   if(!file)return 'missing';
@@ -170,6 +208,7 @@ async function install(targets,state) {
     await ensureLink(p.skillPath,skill);
     if(await hash(path.join(p.skillPath,'SKILL.md'))!==packaged['skills/loefo-desktop/SKILL.md'])throw new Error('Skill verification failed.');
     if(registration==='missing')setRegistration(p,true);
+    if(p.client==='codex')await configureCodex(p);
   }
   console.log('Installed Loefo Desktop '+pkg.version+' at '+launcher);
   if(selected.length)console.log('Restart '+selected.join(' and ')+' to load the skill and MCP server.');

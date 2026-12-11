@@ -4,7 +4,7 @@ Run this test from the repository root as an ordinary Linux user. It exercises t
 
 ```sh
 sudo apt-get install xvfb xauth openbox dbus-x11 at-spi2-core libglib2.0-bin \
-  gsettings-desktop-schemas dconf-service wmctrl xdotool gir1.2-gtk-3.0 \
+  gsettings-desktop-schemas dconf-service wmctrl xdotool x11-utils gir1.2-gtk-3.0 \
   python3-gi python3-gi-cairo
 bash tests/desktop-integration/smoke.sh release/loefo-desktop-0.6.7-linux-x64.tar.gz
 ```

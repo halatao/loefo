@@ -16,6 +16,7 @@ async function serve(consent:Consent) {
   const server=new McpServer({name:'loefo-desktop',version});
   const windowId=z.number().int().positive();
   const observationId=z.string().uuid();
+  const key=z.string().min(1).max(90).regex(/^[A-Za-z0-9_+-]+$/);
   const pixel=z.number().int().nonnegative();
   const region=z.object({x:pixel,y:pixel,width:z.number().int().positive(),height:z.number().int().positive()}).strict();
   function tool<S extends z.ZodRawShape>(name:string,description:string,shape:S,
@@ -29,8 +30,9 @@ async function serve(consent:Consent) {
         const code=error instanceof DesktopError?error.code:'desktop_unavailable';
         const advice=code==='action_outcome_unknown'?'Inspect the actual window before repeating any input.':
           code==='desktop_revoked'||code==='desktop_paused'?'The user can run loefo-desktop allow in this X11 session.':
+          code==='use_separate_key_for_control_character'?'Keep text literal. Send Return or Tab as a separate key or keyboard sequence step. The previous observation is still valid.':
           code==='window_changed'||code==='observation_expired'?'Observe the intended window again.':undefined;
-        return {isError:true,content:[text({code,advice})]};
+        return {isError:true,content:[text({code,advice,...(error instanceof DesktopError?error.details:undefined)})]};
       }
     });
   }
@@ -43,7 +45,9 @@ async function serve(consent:Consent) {
     return session.act({...args,kind:'click'});
   });
   tool('desktop_type','Replace an observed editable element with text, or type into the focused control when elementIndex is omitted. Returns a fresh observation.',{windowId,observationId,text:z.string().max(8000),elementIndex:pixel.optional()},args=>session.act({...args,kind:'type'}));
-  tool('desktop_key','Press one key or chord in the confirmed window, such as Return or Ctrl+s. Returns a fresh observation.',{windowId,observationId,key:z.string().min(1).max(90).regex(/^[A-Za-z0-9_+-]+$/)},args=>session.act({...args,kind:'key'}));
+  tool('desktop_key','Press one key or chord in the confirmed window, such as Return or Ctrl+s. An action starting from an image returns an updated image of the same region.',{windowId,observationId,key},args=>session.act({...args,kind:'key'}));
+  const step=z.union([z.object({key}).strict(),z.object({text:z.string().min(1).max(2000)}).strict()]);
+  tool('desktop_sequence','Enter up to eight already known keys or literal text steps in one confirmed window. Use for a known shortcut, cell address, value, Return or save sequence. Focus, window and permission are checked before each step. The final result contains the refreshed tree or image. Stop and inspect if only part completed.',{windowId,observationId,steps:z.array(step).min(1).max(8)},args=>session.sequence(args.windowId,args.observationId,args.steps));
   tool('desktop_handoff','Pause desktop access including images and input. Only the user can resume it from their desktop session.',{},async()=>({body:await session.handoff()}));
 
   function close(){watcher.close();session.stop();}

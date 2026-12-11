@@ -12,13 +12,25 @@ const fakeClient=`import fs from 'node:fs';
 const [client,...args]=process.argv.slice(2),file=process.env.MOCK_DIR+'/'+client+'.json';
 let config={};
 if(fs.existsSync(file))config=JSON.parse(fs.readFileSync(file,'utf8'));
-if(args[1]==='get'){
+if(client==='codex'&&args[0]==='app-server'){
+  const readline=await import('node:readline');
+  for await(const line of readline.createInterface({input:process.stdin})){
+    const q=JSON.parse(line);if(!q.id)continue;
+    let result={};
+    if(q.method==='config/read')result={layers:[{name:{type:'user',file:process.env.CODEX_HOME+'/config.toml'},version:'abc',config:{mcp_servers:{'loefo-desktop':{command:config.command,args:['mcp'],env_vars:config.envVars}}}}]};
+    if(q.method==='config/value/write'){
+      if(q.params.keyPath!=='mcp_servers.loefo-desktop.env_vars'||q.params.expectedVersion!=='abc')throw Error('wrong edit');
+      config.envVars=q.params.value;fs.writeFileSync(file,JSON.stringify(config));result={status:'ok'};
+    }
+    console.log(JSON.stringify({id:q.id,result}));
+  }
+}else if(args[1]==='get'){
   if(!config.command){console.error("No MCP server named 'loefo-desktop' found");process.exit(1);}
   if(client==='codex')console.log(JSON.stringify({enabled:true,transport:{type:'stdio',command:config.command,args:['mcp'],env:{CUSTOM:'preserved'}}}));
   else console.log('Scope: User config\\nType: stdio\\nCommand: '+config.command+'\\nArgs: mcp');
 }else if(args[1]==='remove'){
   if(client==='claude'&&!args.includes('user'))throw Error('wrong scope');
-  delete config.command;fs.writeFileSync(file,JSON.stringify(config));
+  delete config.command;delete config.envVars;fs.writeFileSync(file,JSON.stringify(config));
 }else if(args[1]==='add'){
   if(process.env.FAIL_ADD===client)process.exit(2);
   if(config.command)throw Error('existing registration overwritten');
@@ -55,8 +67,8 @@ test('Linux installs both clients, upgrades in place and preserves unrelated fil
     const codex=path.join(t.home,'.agents/skills/loefo-desktop');
     const claude=path.join(t.env.CLAUDE_CONFIG_DIR,'skills/loefo-desktop');
     for(const dir of [codex,claude])assert.match(await readFile(path.join(dir,'SKILL.md'),'utf8'),/name: loefo-desktop/);
-    const config=path.join(t.mock,'codex.json');await writeFile(config,JSON.stringify({command:t.command,preference:'keep'}));
-    await t.install('both');assert.equal(JSON.parse(await readFile(config)).preference,'keep');
+    const config=path.join(t.mock,'codex.json');await writeFile(config,JSON.stringify({command:t.command,preference:'keep',envVars:['PRESERVE_ME']}));
+    await t.install('both');assert.equal(JSON.parse(await readFile(config)).preference,'keep');assert.deepEqual(JSON.parse(await readFile(config)).envVars.slice(0,2),['PRESERVE_ME','DISPLAY']);
     await writeFile(path.join(t.pkg,'package.json'),JSON.stringify({name:'loefo-desktop',version:'0.6.8',type:'module'}));
     await t.install('both');assert.equal(await readlink(path.join(t.root,'current')),'versions/0.6.8');
     const document=path.join(t.root,'versions/0.6.7/user-notes.txt');await writeFile(document,'user notes');

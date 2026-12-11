@@ -4,11 +4,11 @@ import {randomUUID} from 'node:crypto';
 import {PNG} from 'pngjs';
 import {DesktopSession} from '../src/session.js';
 import {windowImage,windowPoint} from '../src/image.js';
-import {x11Available,type Access} from '../src/consent.js';
+import {DesktopError,x11Available,type Access} from '../src/consent.js';
 import type {Driver,Packet} from '../src/driver.js';
 
 function fixture() {
-  let access:Access='allowed', epoch=randomUUID(), closed=false, uncertain=false;
+  let access:Access='allowed', epoch=randomUUID(), closed=false, uncertain=false, locked=false;
   const lease=process.platform==='win32'?'\\\\.\\pipe\\loefo-test-'+randomUUID():'\0loefo-test-'+randomUUID();
   const consent={lease,read:async()=>({access,epoch}),set:async(next:Access)=>{access=next;epoch=randomUUID();return {access,epoch};}};
   const window={backend:'x11',window_id:10,title:'Editor',pid:20,app_id:'editor',focused:true,bounds:{x:50,y:80,width:720,height:480}};
@@ -19,10 +19,13 @@ function fixture() {
     await intercept?.(name);
     if(name==='list_windows')return {data:{backend:'x11',windows:[window]}};
     if(name==='get_app_state')return {data:{window_context:window,tree_scoped:true,snapshot_id:'upstream-1',accessibility_tree:[{index:4,role:'text',name:'Editor',states:['editable'],text:{content:'hi'}}]}};
+    if(name==='type_text'||name==='press_key'||name==='click')return {data:{ok:true}};
+    if(name==='screenshot')return {data:{cropped_to_window:true,window_title:window.title,width:720,height:480,coordinate_width:720,coordinate_height:480},image:{type:'image',mimeType:'image/jpeg',data:'ZmFrZQ=='}};
     if(name==='set_value')return {data:{ok:true,verified:!uncertain}};
     throw Error(name);
   }};
-  return {consent,session:new DesktopSession(consent,()=>driver),window,calls,get closed(){return closed;},get driver(){return driver;},
+  const lock={check:async()=>{if(locked)throw new DesktopError('screen_locked');}};
+  return {consent,session:new DesktopSession(consent,()=>driver,lock),window,calls,lock,markLocked:()=>{locked=true;},get closed(){return closed;},get driver(){return driver;},
     uncertain:()=>{uncertain=true;},intercept:(fn:(name:string)=>Promise<void>)=>{intercept=fn;}};
 }
 
@@ -56,7 +59,7 @@ test('an uncertain action consumes its token and is never retried',async()=>{
 
 test('a concurrent handoff suppresses an in-flight response and releases the active controller',async()=>{
   const f=fixture();
-  const other=new DesktopSession(f.consent,()=>f.driver);
+  const other=new DesktopSession(f.consent,()=>f.driver,f.lock);
   let start!:()=>void, complete!:()=>void;
   const started=new Promise<void>(resolve=>{start=resolve;});
   const finish=new Promise<void>(resolve=>{complete=resolve;});
@@ -90,4 +93,53 @@ test('plain X11, XWayland and unavailable sessions report distinct support',()=>
   assert.equal(x11Available({DISPLAY:':0',XDG_SESSION_TYPE:'x11'},'linux'),undefined);
   assert.equal(x11Available({DISPLAY:':0',WAYLAND_DISPLAY:'wayland-0'},'linux'),'wayland_not_supported');
   assert.equal(x11Available({},'linux'),'x11_display_missing');
+});
+
+test('coordinate actions return a current screenshot and skip accessibility traversal',async()=>{
+  const f=fixture();
+  try{
+    const before=await f.session.screenshot({windowId:10});
+    const result=await f.session.act({windowId:10,observationId:String(before.body.observationId),kind:'click',x:12,y:14});
+    assert.equal(result.image?.type,'image');
+    assert.notEqual(result.body.observationId,before.body.observationId);
+    assert.deepEqual(f.calls.filter(c=>c.name==='click')[0].args,{window_id:10,x:12,y:14,relative:true,delivery:'focus'});
+    assert.equal(f.calls.filter(c=>c.name==='get_app_state').length,0);
+    assert.equal(f.calls.filter(c=>c.name==='screenshot').length,2);
+  }finally{f.session.stop();}
+});
+
+test('literal keyboard text is validated before consuming an observation; known inputs need only one final observation',async()=>{
+  const f=fixture();
+  try{
+    const before=await f.session.observe({windowId:10}), id=String(before.body.observationId);
+    await assert.rejects(async()=>f.session.act({windowId:10,observationId:id,kind:'type',text:'B3\n'}),/separate_key/);
+    const result=await f.session.sequence(10,id,[{text:'B3'},{key:'Return'}]);
+    assert.equal(result.body.completedSteps,2);
+    assert.equal(f.calls.filter(c=>c.name==='get_app_state').length,2);
+    assert.deepEqual(f.calls.filter(c=>c.name==='type_text'||c.name==='press_key').map(c=>c.name),['type_text','press_key']);
+    await assert.rejects(f.session.sequence(10,id,[{key:'Return'}]),/observation_expired/);
+  }finally{f.session.stop();}
+});
+
+test('known inputs stop before sending anything into a newly focused window',async()=>{
+  const f=fixture();
+  try{
+    const before=await f.session.observe({windowId:10});
+    f.intercept(async name=>{if(name==='press_key')f.window.focused=false;});
+    const result=await f.session.sequence(10,String(before.body.observationId),[{key:'Return'},{text:'Next'}]);
+    assert.deepEqual([result.body.outcome,result.body.completedSteps,result.body.reason],['stopped',1,'window_changed']);
+    assert(!f.calls.some(c=>c.name==='type_text'));
+  }finally{f.session.stop();}
+});
+
+test('a screen lock pauses the grant and suppresses further reads and input',async()=>{
+  const f=fixture();
+  try{
+    const before=await f.session.observe({windowId:10});
+    f.intercept(async name=>{if(name==='press_key')f.markLocked();});
+    await assert.rejects(f.session.sequence(10,String(before.body.observationId),[{key:'Return'},{text:'Next'}]),/screen_locked/);
+    assert.equal((await f.session.status()).access,'paused');
+    assert(f.closed);assert(!f.calls.some(c=>c.name==='type_text'));
+    await assert.rejects(f.session.windows(),/desktop_paused/);
+  }finally{f.session.stop();}
 });

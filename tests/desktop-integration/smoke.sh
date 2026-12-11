@@ -5,6 +5,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 if [[ ${1:-} != --session ]]; then
   [[ $# == 1 ]] || { echo "Usage: bash smoke.sh path/to/loefo-desktop.tar.gz" >&2; exit 2; }
   [[ $(id -u) != 0 ]] || { echo "Run the desktop smoke test as an ordinary user." >&2; exit 2; }
+  command -v xprop >/dev/null || { echo 'Install x11-utils for X11 focus verification.' >&2; exit 2; }
   archive=$(realpath -- "$1")
   temp=$(mktemp -d)
   trap 'rm -rf -- "$temp"' EXIT
@@ -37,6 +38,13 @@ for i in {1..100}; do
   [[ $(wmctrl -l | grep -c 'Loefo QA') == 2 ]] && break
   sleep .1
 done
-node "$root/smoke.mjs" "$cli" "$temp"
+if ! node "$root/smoke.mjs" "$cli" "$temp"; then
+  wmctrl -lp >&2 || true
+  xprop -root _NET_ACTIVE_WINDOW >&2 || true
+  cat "$temp/openbox.log" "$temp/editor.log" "$temp/visual.log" >&2
+  driver="$(dirname -- "${installers[0]}")/bin/computer-use-linux"
+  timeout 12s python3 "$root/diagnose.py" "$driver" >&2 || true
+  exit 1
+fi
 "$cli" uninstall
 [[ -s "$temp/document.txt" && ! -e "$cli" ]]

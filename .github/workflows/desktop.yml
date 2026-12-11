@@ -30,7 +30,7 @@ jobs:
       - name: Install X11 test applications
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends xvfb xauth openbox dbus-x11 at-spi2-core libatk-adaptor libglib2.0-bin gsettings-desktop-schemas dconf-service wmctrl xdotool gir1.2-gtk-3.0 python3-gi python3-gi-cairo
+          sudo apt-get install -y --no-install-recommends xvfb xauth x11-utils openbox dbus-x11 at-spi2-core libatk-adaptor libglib2.0-bin gsettings-desktop-schemas dconf-service wmctrl xdotool gir1.2-gtk-3.0 python3-gi python3-gi-cairo
       - name: Exercise the released archive in a private X11 session
         run: bash tests/desktop-integration/smoke.sh "$PWD"/release/loefo-desktop-*-linux-x64.tar.gz
       - uses: actions/upload-artifact@v4

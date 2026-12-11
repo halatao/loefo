@@ -28,7 +28,7 @@ export async function revokeAll() {
 }
 
 export class DesktopError extends Error {
-  constructor(public readonly code: string) { super(code); }
+  constructor(public readonly code: string, public readonly details?:{completedSteps:number; uncertainStep?:number}) { super(code); }
 }
 
 export function x11Available(env = process.env, platform = process.platform) {
