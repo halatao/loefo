@@ -2,7 +2,7 @@ import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
 import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
-const client=new Client({name:'tabora-chrome-menu-diagnostic',version:'1'});
+const client=new Client({name:'loefo-chrome-menu-diagnostic',version:'1'});
 async function tool(name,input={}){const r=await client.callTool({name,arguments:input});const d=JSON.parse(r.content.find(c=>c.type==='text').text);if(r.isError)throw Error(d.code);return d;}
 let session;
 try{

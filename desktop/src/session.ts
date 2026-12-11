@@ -9,8 +9,8 @@ import {windowImage, windowPoint, type ImageView, type Rect} from './image.js';
 interface WindowInfo {id:number; app:string; title:string; pid?:number; focused:boolean; bounds:Rect}
 interface Element {index:number; role:string; name?:string; text?:string; value?:string|number; states?:string[]; actions?:string[]}
 interface Snapshot {id:string; target:WindowInfo; snapshot?:string; elements:Element[]; view?:ImageView; capture?:CaptureArgs}
-export interface ObservationArgs {windowId:number; focus?:boolean; query?:string}
-export interface CaptureArgs {windowId:number; focus?:boolean; format?:'png'|'jpeg'; maxWidth?:number; crop?:Rect}
+export interface ObservationArgs {windowId?:number; focus?:boolean; query?:string}
+export interface CaptureArgs {windowId?:number; focus?:boolean; format?:'png'|'jpeg'; maxWidth?:number; crop?:Rect}
 export type Action =
   | {kind:'click'; windowId:number; observationId:string; elementIndex?:number; x?:number; y?:number}
   | {kind:'type'; windowId:number; observationId:string; text:string; elementIndex?:number}
@@ -125,7 +125,12 @@ export class DesktopSession {
   }
   windows() { return this.run(async driver=>({windows:await this.list(driver)})); }
 
-  private async target(driver:Driver, windowId:number, focus=false) {
+  private async target(driver:Driver, windowId:number|undefined, focus=false) {
+    if(windowId===undefined){
+      const active=(await this.list(driver)).filter(w=>w.focused);
+      if(active.length!==1)throw new DesktopError('focused_window_unavailable');
+      return active[0];
+    }
     const find=async()=>{
       const window=(await this.list(driver)).find(w=>w.id===windowId);
       if(!window)throw new DesktopError('window_not_found');
@@ -147,7 +152,7 @@ export class DesktopSession {
     return w;
   }
 
-  private async read(driver:Driver, target:WindowInfo, query?:string):Promise<Output> {
+  private async read(driver:Driver, target:WindowInfo, query?:string, requireFocused=false):Promise<Output> {
     const {data}=await driver.call('get_app_state',{window_id:target.id,include_screenshot:false,max_nodes:query?800:220,max_tree_bytes:query?0:24_000,tree_detail:'compact'});
     const window=data.window_context && summarizeWindow(data.window_context);
     if(data.window_error || !window || !sameWindow(target,window))throw new DesktopError('window_changed');
@@ -159,6 +164,10 @@ export class DesktopSession {
       nodes=page.nodes;truncated=page.next_offset!=null;
     }
     const elements:Element[]=available?nodes.slice(0,220).flatMap(summarizeElement):[];
+    if(requireFocused){
+      const active=await this.target(driver,undefined);
+      if(!window.focused || !sameView(active,window))throw new DesktopError('window_changed');
+    }
     const id=randomUUID();
     this.snapshot={id,target:window,snapshot:available?data.snapshot_id:undefined,elements};
     return {body:{window,observationId:id,accessibility:available?'available':'unavailable',elements,truncated:available&&(truncated||nodes.length>220)}};
@@ -168,7 +177,7 @@ export class DesktopSession {
     return this.run(async driver=>{
       this.snapshot=undefined;
       const window=await this.target(driver,args.windowId,args.focus);
-      return this.read(driver,window,args.query);
+      return this.read(driver,window,args.query,args.windowId===undefined);
     });
   }
 

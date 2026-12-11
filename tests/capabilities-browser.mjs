@@ -35,12 +35,12 @@ async function pageAt(url){
 }
 async function saved(task){await task.page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Saved'));const result=JSON.parse(execFileSync(python,[world,'grade','--judge-dir',judge,'--case',task.caseId],{windowsHide:true,encoding:'utf8'}));assert(result.cases[0].outcome_passed,JSON.stringify(result));}
 try{
-  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,TABORA_STATE_DIR:state}});
+  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,LOEFO_STATE_DIR:state}});
   // The extension owns dialog handling. Playwright's implicit auto-dismiss would be a competing executor.
   context.on('dialog',()=>{});
   const panel=await context.newPage();await panel.goto(`chrome-extension://${extensionId}/panel.html`);await panel.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Lokální host připojený');
   const profileId=(await panel.evaluate(()=>chrome.runtime.sendMessage({command:'status'}))).data.profile.id;await panel.close();
-  client=new Client({name:'capability-integration',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,TABORA_STATE_DIR:state},stderr:'pipe'}));
+  client=new Client({name:'capability-integration',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,LOEFO_STATE_DIR:state},stderr:'pipe'}));
   const readySession=await tool('browser_session_create',{profileId,name:'DOM readiness and shadow provenance',allowedOrigins:[readinessOrigin]}),readyStarted=performance.now();
   const readyOpen=await tool('browser_session_open',{sessionId:readySession.id,url:readinessOrigin+'/probe',waitForReady:true,readinessTimeoutMs:4000});assert(readyOpen.attached,JSON.stringify(readyOpen));
   const readyPage=context.pages().find(page=>page.url()===readinessOrigin+'/probe');

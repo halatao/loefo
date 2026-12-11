@@ -1,5 +1,5 @@
 import './require-source-host.mjs';
-// Opt-in live pilot. All scored navigation/reading goes through Tabora MCP and its
+// Opt-in live pilot. All scored navigation/reading goes through Loefo Browser MCP and its
 // local controller. Playwright is used only to launch the isolated test profile,
 // prepare the public benchmark login, and close test resources.
 import {chromium} from 'playwright';
@@ -21,14 +21,14 @@ const base=path.resolve('.test-state');await mkdir(base,{recursive:true});const 
 await cp('dist/extension',extension,{recursive:true});
 const manifest=JSON.parse(await readFile(path.join(extension,'manifest.json'),'utf8'));manifest.host_permissions=[origin+'/*'];await writeFile(path.join(extension,'manifest.json'),JSON.stringify(manifest));
 const extensionId=(await readFile('extension-id.txt','utf8')).trim();
-const client=new Client({name:'tabora-webarena-local-controller',version:'1.0.0'});let context;const runs=[];
+const client=new Client({name:'loefo-webarena-local-controller',version:'1.0.0'});let context;const runs=[];
 async function tool(name,args={}){const reply=await client.callTool({name,arguments:args});const data=JSON.parse(reply.content.find(c=>c.type==='text').text);if(reply.isError)throw new Error(data.code);return data;}
 try{
-  context=await chromium.launchPersistentContext(path.join(dir,'profile'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,TABORA_STATE_DIR:state,TABORA_BROWSER_NAME:'WebArena isolated pilot'},viewport:{width:1280,height:1000}});
+  context=await chromium.launchPersistentContext(path.join(dir,'profile'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,LOEFO_STATE_DIR:state,LOEFO_BROWSER_NAME:'WebArena isolated pilot'},viewport:{width:1280,height:1000}});
   const prep=await context.newPage();await prep.setExtraHTTPHeaders({'X-M2-Admin-Auto-Login':'admin:admin1234'});await prep.goto(origin+'/admin/admin/dashboard/');await prep.waitForSelector('#nav');await prep.setExtraHTTPHeaders({});
   const panel=await context.newPage();await panel.goto(`chrome-extension://${extensionId}/panel.html`);await panel.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Lokální host připojený',undefined,{timeout:30000});
   const rpc=async(command,payload)=>{const reply=await panel.evaluate(({command,payload})=>chrome.runtime.sendMessage({command,payload}),{command,payload});if(!reply.ok)throw new Error(reply.code);return reply.data;};
-  await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,TABORA_STATE_DIR:state},stderr:'pipe'}));
+  await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,LOEFO_STATE_DIR:state},stderr:'pipe'}));
   const profile=(await tool('browser_profiles'))[0];assert(profile);
   for(const provider of providers){
     const model=provider==='codex-sdk'?(arg('--codex-model')??'gpt-6.1-sol'):(arg('--jev-model')??'jev-latest');
@@ -41,7 +41,7 @@ try{
         const run=await tool('browser_run_start',{sessionId:session.id,goal:task.intent,maxSteps:20,timeoutMs:300000});
         do{await new Promise(resolve=>setTimeout(resolve,100));terminal=await tool('browser_run_status',{runId:run.id});}while(terminal.status==='running');
       }catch(error){terminal={status:'failed',code:error.message};}
-      const result={arm:'tabora-'+provider+'-local-fixed',taskId:task.id,wallMs:Math.round(performance.now()-started),answer:terminal.status==='completed'?terminal.answer:null,error:terminal.code??null,terminal};runs.push(result);
+      const result={arm:'loefo-'+provider+'-local-fixed',taskId:task.id,wallMs:Math.round(performance.now()-started),answer:terminal.status==='completed'?terminal.answer:null,error:terminal.code??null,terminal};runs.push(result);
       await writeFile(path.join(output,'runs.json'),JSON.stringify(runs,null,2));console.log(JSON.stringify({arm:result.arm,taskId:task.id,status:terminal.status,answer:result.answer,wallMs:result.wallMs,error:result.error}));
       await tool('browser_session_release',{sessionId:session.id});
     }

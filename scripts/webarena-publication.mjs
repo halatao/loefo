@@ -7,7 +7,7 @@ function shuffle(items,rng){const result=[...items];for(let i=result.length-1;i>
 export function makePlan(tasks,{suite='webarena-verified-full',seed=20261004}={}){
  if(suite==='webarena-verified-full'&&tasks.length!==812||suite==='webarena-verified-hard'&&tasks.length!==258)throw Error('suite_size_mismatch');
  if(!tasks.length||new Set(tasks.map(t=>t.task_id)).size!==tasks.length)throw Error('invalid_task_inventory');
- const configurations=[{id:'official',product:'official Chrome extension + external calling agent',model:'unattested',entry:'official-extension',vault:false},{id:'jev',product:'Tabora',model:'jev-latest',entry:'installed-extension-mcp',vault:false},{id:'luna',product:'Tabora',model:'gpt-6-luna',entry:'installed-extension-mcp',vault:false}];
+ const configurations=[{id:'official',product:'official Chrome extension + external calling agent',model:'unattested',entry:'official-extension',vault:false},{id:'jev',product:'Loefo Browser',model:'jev-latest',entry:'installed-extension-mcp',vault:false},{id:'luna',product:'Loefo Browser',model:'gpt-6-luna',entry:'installed-extension-mcp',vault:false}];
  const rng=random(seed),blocks=[];
  for(const task of tasks){if(!Number.isInteger(task.task_id)||!Array.isArray(task.sites)||!task.sites.length)throw Error('invalid_public_task');const base=shuffle(configurations.map(c=>c.id),rng);for(let repetition=0;repetition<3;repetition++)blocks.push({task_id:task.task_id,repetition,sites:task.sites,order:[...base.slice(repetition),...base.slice(0,repetition)]});}
  const schedule=shuffle(blocks,rng).flatMap(b=>b.order.map((configuration,position)=>({id:`${b.task_id}-${b.repetition}-${configuration}`,task_id:b.task_id,repetition:b.repetition,configuration,position,sites:b.sites})));

@@ -8,7 +8,7 @@ if(!args.includes('--live'))throw Error('Requires --live');
 const output=path.resolve(arg('--output'));
 const protocol=JSON.parse(await readFile(path.join(output,'protocol.json'),'utf8'));
 try{await readFile(path.join(output,'runs.json'));throw Error('Frozen runs already exist');}catch(e){if(e.code!=='ENOENT')throw e;}
-const client=new Client({name:'tabora-miniwob-pilot',version:'1.0.0'}),runs=[];
+const client=new Client({name:'loefo-miniwob-pilot',version:'1.0.0'}),runs=[];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function tool(name,input={}){const r=await client.callTool({name,arguments:input});const d=JSON.parse(r.content.find(c=>c.type==='text').text);if(r.isError)throw Error(d.code??'tool_error');return d;}
 async function env(id,kind,data={}){const r=await fetch(protocol.baseUrl+'/_bench/'+id,kind?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,...data})}:{});if(!r.ok)throw Error('benchmark_server_error');return r.json();}
@@ -39,7 +39,7 @@ try{
    }
    terminal=await until(id,s=>s.result,15000);wallMs=Math.round(performance.now()-started);
   }catch(e){error=e.message;if(started){wallMs=Math.round(performance.now()-started);try{terminal=await until(id,s=>s.result,12000);}catch{}}}
-  const result={task,seed,arm:'tabora-jev-click-policy',wallMs,rawReward:terminal?.result?.rawReward??null,reward:terminal?.result?.reward??null,nativeElapsedMs:terminal?.result?.elapsedMs??null,reason:terminal?.result?.reason??null,success:terminal?.result?.rawReward===1,error,trace};
+  const result={task,seed,arm:'loefo-jev-click-policy',wallMs,rawReward:terminal?.result?.rawReward??null,reward:terminal?.result?.reward??null,nativeElapsedMs:terminal?.result?.elapsedMs??null,reason:terminal?.result?.reason??null,success:terminal?.result?.rawReward===1,error,trace};
   runs.push(result);await writeFile(path.join(output,'runs.json'),JSON.stringify(runs,null,2));console.log(JSON.stringify({task,seed,success:result.success,rawReward:result.rawReward,wallMs,error}));
   if(session)await tool('browser_session_release',{sessionId:session.id});
  }

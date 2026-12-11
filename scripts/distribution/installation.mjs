@@ -7,6 +7,7 @@ import {json, atomicJson, confined, plainDirectory,mapBounded,files} from './fil
 import {hashFile} from './release.mjs';
 import {compare} from './release.mjs';
 import {zip} from './archive.mjs';
+import {directoryIsIdle} from './process-check.mjs';
 import {resolveStateDirectory} from '../state-directory.mjs';
 import {preserveExtensionPermissions} from './extension-permissions.mjs';
 import {extensionIdentities,hasUnpackedExtension} from './extension-identity.mjs';
@@ -21,8 +22,7 @@ export async function installation(root,{allowMissingVersion=false}={}) {
 }
 async function repairProgram(payload,existing){
   try{await validatePayload(existing.version);return;}catch{}
-  const busy=execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/process-check.ps1')],{windowsHide:true,encoding:'utf8',env:{...process.env,TABORA_PROCESS_DIRECTORY:existing.version}}).trim();
-  if(busy!=='idle')throw new Error('repair_requires_idle_installation');
+  if(!directoryIsIdle(payload,existing.version))throw new Error('repair_requires_idle_installation');
   const staged=existing.version+'.repair-'+randomUUID(),backup=existing.version+'.damaged-'+randomUUID();
   await cp(payload,staged,{recursive:true,errorOnExist:true,force:false});let moved=false;
   try{await rename(existing.version,backup);moved=true;}catch(error){if(error.code!=='ENOENT')throw error;}
@@ -51,8 +51,7 @@ async function repairEntryPoints(payload,existing){
     if(actual!==wanted)replacements.push(relative);
   }
   if(replacements.length){
-    const busy=execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(payload,'scripts/distribution/process-check.ps1')],{windowsHide:true,encoding:'utf8',env:{...process.env,TABORA_PROCESS_DIRECTORY:existing.version}}).trim();
-    if(busy!=='idle')throw new Error('repair_requires_idle_installation');
+    if(!directoryIsIdle(payload,existing.version))throw new Error('repair_requires_idle_installation');
     for(const relative of replacements){const destination=confined(target,relative),temporary=destination+'.repair-'+randomUUID();await mkdir(path.dirname(destination),{recursive:true});await copyFile(confined(source,relative),temporary);await (await import('node:fs/promises')).rename(temporary,destination);}
     await atomicJson(path.join(target,'manifest.json'),canonical);
   }
@@ -142,8 +141,7 @@ export async function install(payload,root,{stateDir,policy,migrateFrom,registra
 export async function removeRegistration(root) {await installation(root);register(root,{unregister:true});return {unregistered:true,dataRetained:true};}
 export async function validateUninstall(root){
   const installed=await installation(root);await files(root);
-  const busy=execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(installed.version,'scripts/distribution/process-check.ps1')],{windowsHide:true,encoding:'utf8',env:{...process.env,TABORA_PROCESS_DIRECTORY:path.join(root,'versions'),TABORA_PROCESS_EXCLUDE:String(process.pid)}}).trim();
-  if(busy!=='idle')throw new Error('installation_in_use');return {owned:true};
+  if(!directoryIsIdle(installed.version,path.join(root,'versions'),process.pid))throw new Error('installation_in_use');return {owned:true};
 }
 async function installBridgeLauncher(installed) {
   if(installed.config.product!=='tabora-browser')return;

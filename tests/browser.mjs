@@ -12,7 +12,7 @@ const id=(await readFile('extension-id.txt','utf8')).trim();
 let context;
 const watchdog=setTimeout(()=>{console.error('Browser test watchdog timeout.');process.exit(1);},120000);
 try {
-  context=await chromium.launchPersistentContext(path.join(dir,'profile'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${ext}`,`--load-extension=${ext}`],env:{...process.env,TABORA_STATE_DIR:path.join(dir,'state'),TABORA_BROWSER_NAME:'Testovací profil'},viewport:{width:1150,height:1050}});
+  context=await chromium.launchPersistentContext(path.join(dir,'profile'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${ext}`,`--load-extension=${ext}`],env:{...process.env,LOEFO_STATE_DIR:path.join(dir,'state'),LOEFO_BROWSER_NAME:'Testovací profil'},viewport:{width:1150,height:1050}});
   context.setDefaultTimeout(12000);
   const fixture=await context.newPage();
   await fixture.route('https://fixture.test/**',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html><head><title>Pilot testovací stránka</title></head><body style="font:16px sans-serif;padding:30px"><h1>Test fixture</h1><form id="profile" aria-label="Kontaktní údaje" onsubmit="event.preventDefault()"><label>Jméno <input name="name"></label><label>Město <input name="city"></label><button type="button" onclick="document.querySelector('#out').textContent='Saved'">Uložit</button></form><form id="login" aria-label="Přihlášení"><label>E-mail <input type="email" name="email"></label><label>Heslo <input type="password" name="password"></label></form><table><caption>Výsledky</caption><tr><th>Jméno</th><th>Body</th></tr><tr><td>Eva</td><td>42</td></tr></table><a href="https://evil.test/">Jiný web</a><p id="out"></p></body></html>`}));

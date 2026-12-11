@@ -11,7 +11,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 const exec = promisify(execFile), base = path.resolve('.test-state');
 await mkdir(base, { recursive: true });
 const directory = await mkdtemp(path.join(base, 'managed-'));
-const env = { ...process.env, TABORA_STATE_DIR: directory };
+const env = { ...process.env, LOEFO_STATE_DIR: directory };
 let clicked = false;
 const fixture = createServer((req, res) => {
   if (req.url === '/clicked') { clicked = true; res.end('ok'); return; }

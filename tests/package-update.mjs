@@ -69,5 +69,5 @@ try{
   }
 }finally{
   await new Promise(resolve=>setTimeout(resolve,3500));assert(directory.startsWith(base+path.sep));
-  if(process.env.TABORA_KEEP_PACKAGE_TEST_STATE==='1')console.log('Retained update fixture: '+directory);else await rm(directory,{recursive:true,force:true,maxRetries:5,retryDelay:300});
+  if((process.env.LOEFO_KEEP_PACKAGE_TEST_STATE ?? process.env.TABORA_KEEP_PACKAGE_TEST_STATE)==='1')console.log('Retained update fixture: '+directory);else await rm(directory,{recursive:true,force:true,maxRetries:5,retryDelay:300});
 }

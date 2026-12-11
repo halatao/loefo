@@ -20,8 +20,8 @@ try{
   const manifest=JSON.parse(await readFile(path.join(extension,'manifest.json'),'utf8'));manifest.host_permissions=['http://127.0.0.1/*'];await atomicJson(path.join(extension,'manifest.json'),manifest);
   const installationId=randomUUID();await atomicJson(path.join(root,'installation.json'),{schema:1,product:'tabora-browser',id:installationId,current:id,stateDir:state,requestedStateDir:state,extensionId,installKind:'unpacked',policy:'notify',sequence:0});
   await atomicJson(path.join(version,'release-trust.json'),{schema:1,keys:[]});
-  process.env.TABORA_INSTALL_ROOT=root;process.env.TABORA_STATE_DIR=state;
-  const env={...process.env,TABORA_BROWSER_NAME:'Update lifecycle fixture',TABORA_UPDATE_CHECK:'0'};
+  process.env.LOEFO_INSTALL_ROOT=root;process.env.LOEFO_STATE_DIR=state;
+  const env={...process.env,LOEFO_BROWSER_NAME:'Update lifecycle fixture',LOEFO_UPDATE_CHECK:'0'};
   context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,env,args:['--disable-extensions-except='+extension,'--load-extension='+extension]});
   const developerPage=await context.newPage();await developerPage.goto('chrome://extensions');
   const developerToggle=developerPage.locator('cr-toggle#devMode');

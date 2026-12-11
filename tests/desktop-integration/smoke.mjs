@@ -55,7 +55,9 @@ try {
   const visual = windows.find(w => w.title === 'Loefo QA visual');
   assert.ok(editor && visual, 'both fixture windows must be discoverable');
 
-  const started = await observe(editor.id, true);
+  await observe(editor.id, true);
+  const started = data(await call('desktop_observe'));
+  assert.equal(started.window.id, editor.id);
   const entry = started.elements.find(element => element.role === 'text' && element.name === 'Document');
   assert.ok(entry, 'the GTK text view must be exposed through AT-SPI');
   const sentence = 'Příliš žluťoučký kůň úpěl ďábelské ódy.';
@@ -74,7 +76,8 @@ try {
   const png = Buffer.from(full.content.find(b => b.type === 'image' && b.mimeType === 'image/png').data, 'base64');
   assert(png.length > 256 * 1024, 'expected a genuine image above the Browser transport limit');
   assert(png.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')));
-  const crop = await call('desktop_screenshot', { windowId: visual.id, format: 'png', crop: { x: 70, y: 60, width: 100, height: 70 }, maxWidth: 390 });
+  const crop = await call('desktop_screenshot', { format: 'png', crop: { x: 70, y: 60, width: 100, height: 70 }, maxWidth: 390 });
+  assert.equal(data(crop).window.id, visual.id);
   const image = Buffer.from(crop.content.find(b => b.type === 'image').data, 'base64');
   const width = image.readUInt32BE(16), height = image.readUInt32BE(20);
   assert.equal(width, 100);

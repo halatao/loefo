@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 const base=path.resolve('.test-state');await mkdir(base,{recursive:true});const directory=await mkdtemp(path.join(base,'mcp-legacy-'));
-const child=spawn(process.execPath,['dist/host/mcp.js'],{env:{...process.env,TABORA_STATE_DIR:directory},windowsHide:true,stdio:['pipe','pipe','pipe']});
+const child=spawn(process.execPath,['dist/host/mcp.js'],{env:{...process.env,LOEFO_STATE_DIR:directory},windowsHide:true,stdio:['pipe','pipe','pipe']});
 let input='',next=0;const requests=new Map();child.stderr.resume();
 child.stdout.on('data',bytes=>{input+=bytes.toString();let end;while((end=input.indexOf('\n'))>=0){const line=input.slice(0,end);input=input.slice(end+1);if(!line.trim())continue;const message=JSON.parse(line),request=requests.get(message.id);if(request){requests.delete(message.id);clearTimeout(request.timer);if(message.error)request.reject(new Error(message.error.message));else request.resolve(message.result);}}});
 const call=(method,params)=>new Promise((resolve,reject)=>{const id=++next,timer=setTimeout(()=>reject(new Error('MCP legacy timeout')),20000);requests.set(id,{resolve,reject,timer});child.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n');});

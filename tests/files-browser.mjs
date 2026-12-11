@@ -36,11 +36,11 @@ async function session(variant){
 async function upload(task,artifacts,expectedError){return tool('browser_upload',{sessionId:task.s.id,targetId:task.file.id,stateVersion:task.stateVersion??task.binding.documentId+':'+task.observation.snapshot.documentToken,artifactIds:artifacts.map(a=>a.id)},expectedError);}
 async function waitUpload(task){await task.page.waitForFunction(()=>document.querySelector('#status').textContent.startsWith('Received'),undefined,{timeout:10000});assert(grade(task.id).outcome_passed);}
 try{
-  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,TABORA_STATE_DIR:state,TABORA_BROWSER_NAME:'File test'},viewport:{width:1100,height:900}});contexts.push(context);
+  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,LOEFO_STATE_DIR:state,LOEFO_BROWSER_NAME:'File test'},viewport:{width:1100,height:900}});contexts.push(context);
   panel=await context.newPage();await panel.goto(`chrome-extension://${extensionId}/panel.html`);
   await panel.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Lokální host připojený',undefined,{timeout:30000});
   profileId=(await panel.evaluate(()=>chrome.runtime.sendMessage({command:'status'}))).data.profile.id;
-  const connect=async()=>{const t=new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,TABORA_STATE_DIR:state,TABORA_FILE_ROOTS_B64:Buffer.from(JSON.stringify([workspace])).toString('base64')},stderr:'pipe'});const c=new Client({name:'file-extension-integration',version:'1'});await c.connect(t);clients.push(c);return {c,t};};
+  const connect=async()=>{const t=new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,LOEFO_STATE_DIR:state,LOEFO_FILE_ROOTS_B64:Buffer.from(JSON.stringify([workspace])).toString('base64')},stderr:'pipe'});const c=new Client({name:'file-extension-integration',version:'1'});await c.connect(t);clients.push(c);return {c,t};};
   ({c:client,t:transport}=await connect());assert.equal((await client.listTools()).tools.length,53);
   // No panel or picker exists during the first four autonomous cases.
   await panel.close();assert(!context.pages().some(p=>p.url().includes('panel.html')));

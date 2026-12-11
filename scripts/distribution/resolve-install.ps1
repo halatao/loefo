@@ -6,7 +6,11 @@ $OutputEncoding = [Console]::OutputEncoding
 $canonical = Join-Path $env:LOCALAPPDATA 'Programs\Loefo'
 $legacy = Join-Path $env:LOCALAPPDATA 'Programs\TaboraBrowser'
 if ($FindDefault) { $requested = @($canonical, $legacy) }
-else { $requested = @([IO.Path]::GetFullPath($env:LOEFO_REQUESTED_INSTALL_ROOT).TrimEnd('\')) }
+else {
+  $requestedRoot = $env:LOEFO_REQUESTED_INSTALL_ROOT
+  if (-not $requestedRoot) { $requestedRoot = $env:TABORA_REQUESTED_INSTALL_ROOT }
+  $requested = @([IO.Path]::GetFullPath($requestedRoot).TrimEnd('\'))
+}
 $loefoCandidates = @()
 foreach ($loefoBrowser in @('Google\Chrome','Microsoft\Edge','Chromium')) {
   $loefoKey = "HKCU:\Software\$loefoBrowser\NativeMessagingHosts\com.tabora.browser"

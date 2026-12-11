@@ -20,9 +20,9 @@ const fixture=createServer((req,res)=>{
 await new Promise(resolve=>fixture.listen(0,'127.0.0.1',resolve));const origin=`http://127.0.0.1:${fixture.address().port}`;
 try{
   await cp('dist/extension',extension,{recursive:true});const manifest=JSON.parse(await readFile(path.join(extension,'manifest.json'),'utf8'));manifest.host_permissions=['http://127.0.0.1/*'];await writeFile(path.join(extension,'manifest.json'),JSON.stringify(manifest));
-  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,TABORA_STATE_DIR:state}});
+  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,LOEFO_STATE_DIR:state}});
   const panel=await context.newPage(),extensionId=(await readFile('extension-id.txt','utf8')).trim();await panel.goto(`chrome-extension://${extensionId}/panel.html`);await panel.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Lokální host připojený');const profileId=(await panel.evaluate(()=>chrome.runtime.sendMessage({command:'status'}))).data.profile.id;await panel.close();
-  client=new Client({name:'visual-regression',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,TABORA_STATE_DIR:state},stderr:'ignore'}));
+  client=new Client({name:'visual-regression',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,LOEFO_STATE_DIR:state},stderr:'ignore'}));
   const tool=async(name,args={})=>{const reply=await client.callTool({name,arguments:args}),data=JSON.parse(reply.content.find(block=>block.type==='text').text);if(reply.isError){console.error('Visual integration tool failed:',name,data.code);assert.fail(name+': '+data.code);}return data;};
   const session=await tool('browser_session_create',{profileId,name:'Visual regression',allowedOrigins:[origin]});const opened=await tool('browser_session_open',{sessionId:session.id,url:origin,active:true,waitForReady:true});
   const worker=context.serviceWorkers()[0];

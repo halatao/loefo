@@ -1,6 +1,6 @@
 import path from 'node:path';
 import {lstat,rm,readdir,unlink} from 'node:fs/promises';
-import {execFileSync} from 'node:child_process';
+import {directoryIsIdle} from './process-check.mjs';
 import {confined,plainDirectory,files,json} from './files.mjs';
 
 async function removeTree(parent,relative){
@@ -16,7 +16,7 @@ export async function cleanupInstallation(root,stateDir,installationId,currentJo
   const versions=path.join(root,'versions');await plainDirectory(versions);
   const processCheck=inUse??(async directory=>{
     try{
-      return execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(versions,config.current,'scripts/distribution/process-check.ps1')],{windowsHide:true,encoding:'utf8',env:{...process.env,TABORA_PROCESS_DIRECTORY:directory}}).trim()!=='idle';
+      return !directoryIsIdle(path.join(versions,config.current),directory);
     }catch{return true;}
   });
   for(const name of await readdir(versions)){

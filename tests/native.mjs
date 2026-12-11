@@ -5,7 +5,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 const base=path.resolve('.test-state');await mkdir(base,{recursive:true});const dir=await mkdtemp(path.join(base,'native-'));
 const id=(await readFile('extension-id.txt','utf8')).trim();
-const child=spawn(process.execPath,['dist/host/main.js',`chrome-extension://${id}/`],{env:{...process.env,TABORA_STATE_DIR:dir,TABORA_BROWSER_NAME:'Synthetic managed profile'},stdio:['pipe','pipe','pipe'],windowsHide:true});
+const child=spawn(process.execPath,['dist/host/main.js',`chrome-extension://${id}/`],{env:{...process.env,LOEFO_STATE_DIR:dir,LOEFO_BROWSER_NAME:'Synthetic managed profile'},stdio:['pipe','pipe','pipe'],windowsHide:true});
 const pending=new Map();let buffer=Buffer.alloc(0),stderr='';child.stderr.on('data',d=>stderr+=d.toString());
 function frame(message){const body=Buffer.from(JSON.stringify(message)),prefix=Buffer.alloc(4);prefix.writeUInt32LE(body.length);return Buffer.concat([prefix,body]);}
 child.stdout.on('data',data=>{buffer=Buffer.concat([buffer,data]);while(buffer.length>=4){const size=buffer.readUInt32LE(0);if(buffer.length<size+4)return;const msg=JSON.parse(buffer.subarray(4,size+4));buffer=buffer.subarray(size+4);if(msg.event==='browser-command'){assert.equal(msg.command,'configuration.changed');child.stdin.write(frame({event:'browser-result',id:msg.id,ok:true,data:{invalidated:true}}));continue;}const waiter=pending.get(msg.id);if(waiter){pending.delete(msg.id);clearTimeout(waiter.timer);waiter.resolve(msg);}}});

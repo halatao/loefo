@@ -143,3 +143,28 @@ test('a screen lock pauses the grant and suppresses further reads and input',asy
     await assert.rejects(f.session.windows(),/desktop_paused/);
   }finally{f.session.stop();}
 });
+
+test('implicit observation binds only the focused window for subsequent explicit input',async()=>{
+  const f=fixture();
+  try{
+    const before=await f.session.observe({});
+    assert.equal((before.body.window as {id:number}).id,10);
+    await assert.rejects(f.session.act({kind:'key',windowId:11,observationId:String(before.body.observationId),key:'Return'}),/observation_expired/);
+    const shot=await f.session.screenshot({});
+    assert(shot.image);
+    assert.deepEqual(f.calls.filter(c=>c.name==='screenshot').map(c=>c.args.window_id),[10]);
+    f.window.focused=false;
+    await assert.rejects(f.session.screenshot({focus:true}),/focused_window_unavailable/);
+    await assert.rejects(f.session.observe({focus:true}),/focused_window_unavailable/);
+    assert(!f.calls.some(c=>c.name==='activate_window'));
+  }finally{f.session.stop();}
+});
+
+test('implicit observation withholds the result if focus moves during the read',async()=>{
+  const f=fixture();
+  try{
+    f.intercept(async name=>{if(name==='get_app_state')f.window.focused=false;});
+    await assert.rejects(f.session.observe({}),/focused_window_unavailable|window_changed/);
+    assert(!f.calls.some(c=>c.name==='activate_window'));
+  }finally{f.session.stop();}
+});

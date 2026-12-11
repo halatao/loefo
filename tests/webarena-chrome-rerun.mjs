@@ -11,7 +11,7 @@ await mkdir(output,{recursive:true});
 const file=path.join(output,provider+'-runs.json');
 try{await readFile(file);throw Error('Frozen output already exists');}catch(e){if(e.code!=='ENOENT')throw e;}
 const protocol=JSON.parse(await readFile(path.join(output,'protocol.json'),'utf8'));
-const client=new Client({name:'tabora-chrome-benchmark',version:'1.0.0'});
+const client=new Client({name:'loefo-chrome-benchmark',version:'1.0.0'});
 const runs=[];
 async function tool(name,input={}){const reply=await client.callTool({name,arguments:input});const data=JSON.parse(reply.content.find(c=>c.type==='text').text);if(reply.isError)throw Error(data.code??JSON.stringify(data));return data;}
 try{
@@ -32,7 +32,7 @@ try{
    }catch(e){terminal={status:'failed',code:e.message};}
    wallMs=Math.round(performance.now()-started);
   }catch(e){terminal={status:'setup_failed',code:e.message};}
-  const result={arm:'tabora-'+provider,taskId:task.id,wallMs,answer:terminal.status==='completed'?terminal.answer:null,error:terminal.code??null,terminal};
+  const result={arm:'loefo-'+provider,taskId:task.id,wallMs,answer:terminal.status==='completed'?terminal.answer:null,error:terminal.code??null,terminal};
   runs.push(result);await writeFile(file,JSON.stringify(runs,null,2));
   console.log(JSON.stringify({arm:result.arm,taskId:task.id,wallMs,answer:result.answer,status:terminal.status,error:result.error}));
   if(session)await tool('browser_session_release',{sessionId:session.id});

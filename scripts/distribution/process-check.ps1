@@ -1,9 +1,13 @@
 $ErrorActionPreference = 'Stop'
-$taboraDirectory = [IO.Path]::GetFullPath($env:TABORA_PROCESS_DIRECTORY).TrimEnd('\') + '\'
-$taboraInUse = @(Get-CimInstance Win32_Process | Where-Object {
-  $_.ProcessId -ne [int]$env:TABORA_PROCESS_EXCLUDE -and (
-    ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($taboraDirectory,[StringComparison]::OrdinalIgnoreCase)) -or
-    ($_.CommandLine -and $_.CommandLine.IndexOf($taboraDirectory,[StringComparison]::OrdinalIgnoreCase) -ge 0)
+$directory = $env:LOEFO_PROCESS_DIRECTORY
+if (-not $directory) { $directory = $env:TABORA_PROCESS_DIRECTORY }
+$excludedPid = $env:LOEFO_PROCESS_EXCLUDE
+if (-not $excludedPid) { $excludedPid = $env:TABORA_PROCESS_EXCLUDE }
+$prefix = [IO.Path]::GetFullPath($directory).TrimEnd('\') + '\'
+$inUse = @(Get-CimInstance Win32_Process | Where-Object {
+  $_.ProcessId -ne [int]$excludedPid -and (
+    ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) -or
+    ($_.CommandLine -and $_.CommandLine.IndexOf($prefix,[StringComparison]::OrdinalIgnoreCase) -ge 0)
   )
 })
-if ($taboraInUse.Count) { 'busy' } else { 'idle' }
+if ($inUse.Count) { 'busy' } else { 'idle' }

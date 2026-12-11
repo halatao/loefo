@@ -35,7 +35,7 @@ test('Windows PowerShell CLI transport preserves actual encoded root arguments',
   try{
     const roots=['C:\\synthetic path\\Ondřej'],json=JSON.stringify(roots),script=path.join(f.dir,'argv.ps1');
     const literal=(value:string)=>"'"+value.replace(/'/g,"''")+"'";
-    await writeFile(script,'\ufeff$taboraValue = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('+literal(json)+'))\r\n& '+literal(process.execPath)+' '+literal(path.resolve('tests/fixtures/file-root-argv.mjs'))+' $taboraValue\r\n');
+    await writeFile(script,'\ufeff$encodedRoots = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('+literal(json)+'))\r\n& '+literal(process.execPath)+' '+literal(path.resolve('tests/fixtures/file-root-argv.mjs'))+' $encodedRoots\r\n');
     const {stdout}=await promisify(execFile)('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script],{windowsHide:true,timeout:15000});
     assert.deepEqual(configuredFileRoots({TABORA_FILE_ROOTS_B64:stdout.trim()},''),roots);
   }finally{await f.close();}

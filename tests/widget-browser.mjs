@@ -16,9 +16,9 @@ const info=await new Promise((resolve,reject)=>{let output='';const timeout=setT
 await cp('dist/extension',extension,{recursive:true});const manifest=JSON.parse(await readFile(path.join(extension,'manifest.json'),'utf8'));manifest.host_permissions=['http://127.0.0.1/*'];await writeFile(path.join(extension,'manifest.json'),JSON.stringify(manifest));
 let context,client;const timeout=setTimeout(()=>{console.error('Workflow integration timeout');process.exit(1);},120000);
 try{
-  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,TABORA_STATE_DIR:state}});
+  context=await chromium.launchPersistentContext(path.join(directory,'chromium'),{channel:'chromium',headless:true,args:[`--disable-extensions-except=${extension}`,`--load-extension=${extension}`],env:{...process.env,LOEFO_STATE_DIR:state}});
   const panel=await context.newPage(),extensionId=(await readFile('extension-id.txt','utf8')).trim();await panel.goto(`chrome-extension://${extensionId}/panel.html`);await panel.waitForFunction(()=>document.querySelector('#connection')?.textContent==='Lokální host připojený');const profileId=(await panel.evaluate(()=>chrome.runtime.sendMessage({command:'status'}))).data.profile.id;await panel.close();
-  client=new Client({name:'workflow-integration',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,TABORA_STATE_DIR:state},stderr:'ignore'}));
+  client=new Client({name:'workflow-integration',version:'1'});await client.connect(new StdioClientTransport({command:process.execPath,args:[path.resolve('dist/host/mcp.js')],env:{...process.env,LOEFO_STATE_DIR:state},stderr:'ignore'}));
   async function tool(name,args={}){const reply=await client.callTool({name,arguments:args}),result=JSON.parse(reply.content.find(part=>part.type==='text').text);if(reply.isError)throw new PilotError(result.code);return result;}
   const session=await tool('browser_session_create',{profileId,name:'Widget and paragraphs',allowedOrigins:[info.public_url]});const sessionId=session.id;
   await tool('browser_session_open',{sessionId,url:info.public_url+'/task/BCB-C05-V04',active:true,waitForReady:true});

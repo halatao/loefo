@@ -1,13 +1,13 @@
 import path from 'node:path';
 import {mkdir,writeFile,unlink,rmdir,cp,rename} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
+import {directoryIsIdle} from './process-check.mjs';
 import {installation,validatePayload,register} from './installation.mjs';
 import {json,atomicJson} from './files.mjs';
 import {extensionIdentities,nativeExtensionIds,hasUnpackedExtension} from './extension-identity.mjs';
 
 function idle(installed){
-  return execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(installed.version,'scripts/distribution/process-check.ps1')],{windowsHide:true,encoding:'utf8',env:{...process.env,TABORA_PROCESS_DIRECTORY:installed.version,TABORA_PROCESS_EXCLUDE:String(process.pid)}}).trim()==='idle';
+  return directoryIsIdle(installed.version,installed.version,process.pid);
 }
 export async function switchExtensionChannel(root,channel,{registration=register,isIdle=idle}={}){
   const installed=await installation(root),identities=await extensionIdentities(installed.version);

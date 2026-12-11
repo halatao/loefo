@@ -10,7 +10,7 @@ const extensionId=(await readFile('extension-id.txt','utf8')).trim(),clients=new
 const brokerPath=path.resolve('dist/host/broker.js').replaceAll("'","''");
 const frame=value=>{const body=Buffer.from(JSON.stringify(value)),prefix=Buffer.alloc(4);prefix.writeUInt32LE(body.length);return Buffer.concat([prefix,body]);};
 async function client(id=profileId,vaultEnabled=true){
-  const child=spawn(process.execPath,['dist/host/main.js',`chrome-extension://${extensionId}/`],{windowsHide:true,env:{...process.env,TABORA_STATE_DIR:directory},stdio:['pipe','pipe','pipe']});clients.add(child);
+  const child=spawn(process.execPath,['dist/host/main.js',`chrome-extension://${extensionId}/`],{windowsHide:true,env:{...process.env,LOEFO_STATE_DIR:directory},stdio:['pipe','pipe','pipe']});clients.add(child);
   const pending=new Map();let buffered=Buffer.alloc(0);child.stderr.resume();
   child.stdout.on('data',part=>{buffered=Buffer.concat([buffered,part]);while(buffered.length>=4){const length=buffered.readUInt32LE(0);if(buffered.length<length+4)break;const message=JSON.parse(buffered.subarray(4,length+4));buffered=buffered.subarray(length+4);if(message.event==='browser-command'){assert.equal(message.command,'configuration.changed');child.stdin.write(frame({event:'browser-result',id:message.id,ok:true,data:{invalidated:true}}));continue;}const waiter=pending.get(message.id);if(waiter){pending.delete(message.id);clearTimeout(waiter.timer);waiter.resolve(message);}}});
   child.on('exit',()=>{for(const waiter of pending.values()){clearTimeout(waiter.timer);waiter.reject(Error('native_process_exited'));}pending.clear();});
