@@ -7,7 +7,7 @@ import {windowImage,windowPoint} from '../src/image.js';
 import {DesktopError,x11Available,type Access} from '../src/consent.js';
 import type {Driver,Packet} from '../src/driver.js';
 
-function fixture() {
+function fixture(nodes:Record<string,unknown>[]=[{index:4,role:'text',name:'Editor',states:['editable'],text:{content:'hi'}}]) {
   let access:Access='allowed', epoch=randomUUID(), closed=false, uncertain=false, locked=false;
   const lease=process.platform==='win32'?'\\\\.\\pipe\\loefo-test-'+randomUUID():'\0loefo-test-'+randomUUID();
   const consent={lease,read:async()=>({access,epoch}),set:async(next:Access)=>{access=next;epoch=randomUUID();return {access,epoch};}};
@@ -18,7 +18,7 @@ function fixture() {
     calls.push({name,args});
     await intercept?.(name);
     if(name==='list_windows')return {data:{backend:'x11',windows:[window]}};
-    if(name==='get_app_state')return {data:{window_context:window,tree_scoped:true,snapshot_id:'upstream-1',accessibility_tree:[{index:4,role:'text',name:'Editor',states:['editable'],text:{content:'hi'}}]}};
+    if(name==='get_app_state')return {data:{window_context:window,tree_scoped:true,snapshot_id:'upstream-1',accessibility_tree:nodes}};
     if(name==='type_text'||name==='press_key'||name==='click')return {data:{ok:true}};
     if(name==='screenshot')return {data:{cropped_to_window:true,window_title:window.title,width:720,height:480,coordinate_width:720,coordinate_height:480},image:{type:'image',mimeType:'image/jpeg',data:'ZmFrZQ=='}};
     if(name==='set_value')return {data:{ok:true,verified:!uncertain}};
@@ -28,6 +28,24 @@ function fixture() {
   return {consent,session:new DesktopSession(consent,()=>driver,lock),window,calls,lock,markLocked:()=>{locked=true;},get closed(){return closed;},get driver(){return driver;},
     uncertain:()=>{uncertain=true;},intercept:(fn:(name:string)=>Promise<void>)=>{intercept=fn;}};
 }
+
+test('a compact observation preserves AT-SPI parent zero and distinguishes showing from preloaded documents',async()=>{
+  const f=fixture([
+    {index:0,role:'application'},
+    {index:1,parent_index:0,role:'frame',states:['showing']},
+    {index:6,parent_index:1,role:'tool bar',states:['showing']},
+    {index:7,parent_index:6,role:'combo box',states:['showing','editable']},
+    {index:8,parent_index:1,role:'document web',states:['visible','showing']},
+    {index:9,parent_index:1,role:'document web',states:['visible']},
+    {index:10,parent_index:8,role:'paragraph',states:['showing']},
+  ]);
+  try{
+    const {body}=await f.session.observe({windowId:10});
+    const elements=body.elements as {parentIndex?:number; states?:string[]}[];
+    assert.deepEqual(elements.map(e=>e.parentIndex),[undefined,0,1,6,1,1,8]);
+    assert.deepEqual(elements.map(e=>e.states?.includes('showing')??false),[false,true,true,true,true,false,true]);
+  }finally{f.session.stop();}
+});
 
 test('the same observation cannot mutate twice and a changed window receives no input',async()=>{
   const f=fixture();

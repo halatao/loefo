@@ -9,6 +9,8 @@ export interface Driver {
   call(name:string, args:Record<string,unknown>): Promise<Packet>;
   close(): void;
 }
+/** The helper's MCP tool was never called, so no desktop input could have been sent. */
+export class DriverBeforeSendError extends DesktopError {}
 
 export class RustDriver implements Driver {
   private client = new Client({name:'loefo-desktop-driver', version:'1'});
@@ -25,7 +27,8 @@ export class RustDriver implements Driver {
   }
 
   async call(name:string, args:Record<string,unknown>): Promise<Packet> {
-    if (this.closed) throw new DesktopError('driver_disconnected');
+    if (this.closed) throw new DriverBeforeSendError('driver_disconnected');
+    let callingTool = false;
     try {
       this.connected ??= this.client.connect(this.transport).then(() => {
         const version = this.client.getServerVersion();
@@ -33,6 +36,7 @@ export class RustDriver implements Driver {
       });
       await this.connected;
       if (this.closed) throw new DesktopError('driver_disconnected');
+      callingTool = true;
       const reply = await this.client.callTool({name, arguments:args}, {timeout:20_000});
       if (reply.isError) throw new DesktopError('driver_rejected_request');
       const text = reply.content.find(item => item.type === 'text');
@@ -42,6 +46,10 @@ export class RustDriver implements Driver {
       const image = reply.content.find(item => item.type === 'image');
       return {data, image};
     } catch (error) {
+      if (!callingTool) {
+        this.close();
+        throw new DriverBeforeSendError(error instanceof DesktopError ? error.code : 'driver_unavailable');
+      }
       if (error instanceof DesktopError) throw error;
       this.close();
       throw new DesktopError('driver_unavailable');

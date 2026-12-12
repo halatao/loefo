@@ -4,12 +4,13 @@ import {execFileSync} from 'node:child_process';
 import {installation,install,register,removeRegistration,doctor,validateUninstall} from './distribution/installation.mjs';
 import {switchExtensionChannel,recoverExtensionChannel} from './distribution/extension-channel.mjs';
 import {extensionIdentities} from './distribution/extension-identity.mjs';
+import {resolveStateDirectory} from './state-directory.mjs';
 
 const payload=path.resolve(import.meta.dirname,'..'),args=process.argv.slice(2);
 let command=args.shift()??'help';
 if(command.startsWith('chrome-extension://')){args.unshift(command);command='native';}
 const options={};
-if(!['native','mcp','browser','worker'].includes(command))while(args.length) {
+if(!['native','mcp','browser','worker','reporting'].includes(command))while(args.length) {
   const name=args.shift();if(['--auto-update','--notify-only','--no-updates'].includes(name)){
     const policy={'--auto-update':'idle-auto','--notify-only':'notify','--no-updates':'off'}[name];
     if(options.policy&&options.policy!==policy)throw new Error('conflicting_update_policy');options.policy=policy;
@@ -26,6 +27,15 @@ try {
   if(command==='native'||command==='mcp'||command==='worker') {
     const entry=command==='native'?'main':command==='worker'?'update-worker':'mcp';process.argv=[process.argv[0],path.join(payload,'dist/host',entry+'.js'),...args];
     await import(pathToFileURL(path.join(payload,'dist/host',entry+'.js')).href);
+  } else if(command==='reporting') {
+    const [action,endpoint]=args;
+    if (!(action==='enable' && args.length<=2 || ['disable','status'].includes(action) && args.length===1)) {
+      throw new Error('usage_reporting_enable_optional_URL_or_disable_or_status');
+    }
+    const directory=resolveStateDirectory(process.env,path.join(payload,'dist/native-host/state.json'));
+    const {configureReporting,publicReportingEndpoint,reportingStatus}=await import(pathToFileURL(path.join(payload,'dist/host/reporting-client.js')).href);
+    if(action!=='status') await configureReporting(directory,action==='enable'?(endpoint ?? publicReportingEndpoint):null);
+    console.log(JSON.stringify(await reportingStatus(directory)));
   } else if(command==='browser') {
     if(args.length===1&&args[0]==='install')execFileSync(process.execPath,[path.join(payload,'node_modules/playwright/cli.js'),'install','chromium'],{stdio:'inherit',windowsHide:true});
     else{process.argv=[process.argv[0],path.join(payload,'scripts/browser.mjs'),...args];await import('./browser.mjs');}
@@ -51,6 +61,6 @@ try {
       const {updateCli}=await import(pathToFileURL(path.join(payload,'dist/host/update-worker.js')).href);console.log(JSON.stringify(await updateCli(options.operation??'check',options.updateId,options.ticket)));
     }
   } else if(command==='version') {console.log(await (await import('node:fs/promises')).readFile(path.join(payload,'dist/build-info.json'),'utf8'))}
-  else if(command==='help')console.log('Loefo: install [--root PATH] [--state-dir PATH] [--auto-update|--notify-only|--no-updates] [--channel stable|preview] [--extension-channel unpacked|store] [--migrate-from CHECKOUT] | extension-channel store|unpacked [--root PATH] | mcp | mcp-config | doctor [--require-profile] | repair | uninstall | browser install|start|stop|status ... | update check|prepare|apply|status|recover [UPDATE_ID] [TICKET]');
+  else if(command==='help')console.log('Loefo: install [--root PATH] [--state-dir PATH] [--auto-update|--notify-only|--no-updates] [--channel stable|preview] [--extension-channel unpacked|store] [--migrate-from CHECKOUT] | extension-channel store|unpacked [--root PATH] | mcp | mcp-config | doctor [--require-profile] | repair | uninstall | reporting enable [URL]|disable|status | browser install|start|stop|status ... | update check|prepare|apply|status|recover [UPDATE_ID] [TICKET]');
   else throw new Error('unknown_cli_command');
 } catch(error) {console.error(/^\w+(?::[^\r\n]*)?$/.test(error.message)?error.message:'loefo_command_failed');process.exitCode=1;}

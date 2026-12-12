@@ -1,0 +1,66 @@
+name: Reproduce diagnostic reports
+
+on:
+  schedule:
+    - cron: '39 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check current reports or verify the historical Desktop 0.6.7 end-to-end case
+        type: choice
+        required: true
+        default: production
+        options: [production, historical_acceptance]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/diagnostics.yml'
+      - 'scripts/diagnostic-hosted.mjs'
+      - 'tests/desktop-integration/diagnostic-reproduction.mjs'
+      - 'tests/desktop-integration/diagnostic-session.sh'
+
+permissions: {}
+concurrency:
+  group: loefo-diagnostic-issues
+  cancel-in-progress: false
+
+jobs:
+  reproduce:
+    if: github.repository == 'halatao/loefo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      id-token: write
+    env:
+      LOEFO_DIAGNOSTIC_SCOPE: ${{ (github.event_name == 'push' || inputs.mode == 'historical_acceptance') && 'acceptance' || 'production' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: '22'
+      - id: signal
+        name: Read the collector with repository-bound OIDC
+        run: node scripts/diagnostic-hosted.mjs inspect
+      - if: steps.signal.outputs.run == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: steps.signal.outputs.run == 'true'
+        name: Install Mousepad and the X11 accessibility stack
+        run: |
+          sources="$RUNNER_TEMP/loefo-diag-ubuntu.list"
+          printf '%s\n' \
+            'deb https://archive.ubuntu.com/ubuntu noble main universe' \
+            'deb https://archive.ubuntu.com/ubuntu noble-updates main universe' \
+            'deb https://security.ubuntu.com/ubuntu noble-security main universe' > "$sources"
+          apt_options=(-o "Dir::Etc::sourcelist=$sources" -o 'Dir::Etc::sourceparts=-' -o 'Acquire::Retries=3')
+          sudo apt-get "${apt_options[@]}" update -qq
+          sudo apt-get "${apt_options[@]}" install -y --no-install-recommends mousepad xvfb xauth x11-utils openbox dbus-x11 at-spi2-core libatk-adaptor libglib2.0-bin gsettings-desktop-schemas dconf-service wmctrl xdotool
+      - if: steps.signal.outputs.run == 'true'
+        name: Verify the signed release, replay Save As and publish confirmed findings
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          LOEFO_ISSUE_BOT_LOGIN: github-actions[bot]
+        run: node --import tsx scripts/diagnostic-hosted.mjs run

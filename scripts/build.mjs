@@ -49,7 +49,7 @@ await writeFile('dist/extension/manifest.json', JSON.stringify({
 }, null, 2));
 await build({ define, entryPoints: ['src/extension/background.ts','src/extension/panel.ts'], outdir:'dist/extension', bundle:true, format:'esm', platform:'browser', target:'chrome116', sourcemap:true });
 await build({entryPoints:['src/extension/sensor.ts'],outdir:'dist/extension',bundle:true,format:'iife',platform:'browser',target:'chrome116',sourcemap:true});
-await build({ define, entryPoints: ['src/host/main.ts','src/host/broker.ts','src/host/mcp.ts','src/host/provider-worker.ts','src/host/document-worker.ts','src/host/update-worker.ts'], outdir:'dist/host', bundle:true, packages:'external', format:'esm', platform:'node', target:'node22', sourcemap:true });
+await build({ define, entryPoints: ['src/host/main.ts','src/host/broker.ts','src/host/mcp.ts','src/host/provider-worker.ts','src/host/document-worker.ts','src/host/update-worker.ts','src/host/reporting-client.ts'], outdir:'dist/host', bundle:true, packages:'external', format:'esm', platform:'node', target:'node22', sourcemap:true });
 await writeFile('dist/build-info.json',JSON.stringify(buildInfo,null,2)+'\n');
 for (const file of ['panel.html','panel.css','icon.png']) await copyFile('src/extension/'+file,'dist/extension/'+file);
 await copyFile('scripts/dpapi.ps1','dist/host/dpapi.ps1');

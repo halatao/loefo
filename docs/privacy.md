@@ -1,6 +1,6 @@
 # Loefo Browser privacy policy
 
-**Effective 4 November 2026 · Tabora 0.6.3**
+**Updated 12 December 2026 for Loefo 0.6.8**
 
 Publisher and contact: Ondřej Halata, **ondrej@halatao.cz**. Project: [Loefo](../README.md).
 
@@ -20,7 +20,13 @@ When you select an internal decision provider, task instructions, available oper
 
 Loefo limits model tools and attempts to exclude or redact credential fields and known secrets. These controls do not guarantee that arbitrary website content is free of sensitive information. Review the task and chosen provider before sending sensitive material.
 
-Loefo does not operate a separate publisher analytics service or sell browsing content for advertising. Third-party SDKs may make their own authentication, catalog, service or diagnostic requests under their own policies. In particular, Anthropic describes SDK data handling separately; this policy does not promise that all SDK traffic is disabled.
+Loefo does not sell browsing content for advertising. Third-party SDKs may make their own authentication, catalog, service or diagnostic requests under their own policies.
+
+## Optional diagnostic reports
+
+The Browser native host and Linux Desktop tool can send diagnostic counts. A fresh installation has reporting off. Running `reporting enable` selects the publisher's HTTPS collector at `loefo-diagnostics.ondrej-halata.workers.dev`, hosted by Cloudflare. You or your worker operator can supply a different collector URL. After setup, matching operations send reports in the background. Each batch contains a random batch ID, a schema version, the component and release, a predefined error or performance signal and an occurrence count. The report excludes page content, screenshots, typed text, browsing destinations, credentials and a persistent user or installation ID.
+
+The network service receiving a report sees connection metadata, including the source IP. The publisher aggregates batches received during the past 30 days and removes expired rows in an hourly cleanup. Cloudflare also keeps a limited database recovery history. A confirmed software error can lead to a public GitHub issue written from a controlled test case. Run `loefo.exe reporting status` on Browser or `loefo-desktop reporting status` on Linux to inspect the configured destination. Use `reporting disable` to stop future delivery and discard queued reports. For data already delivered, contact the collector operator. [Diagnostic reporting](diagnostic-reports.md) · [Cloudflare recovery retention](https://developers.cloudflare.com/d1/reference/time-travel/)
 
 ## Optional vault and local files
 

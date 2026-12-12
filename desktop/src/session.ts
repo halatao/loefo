@@ -1,22 +1,31 @@
 import {randomUUID} from 'node:crypto';
 import {createServer, type Server} from 'node:net';
 import {setTimeout as delay} from 'node:timers/promises';
-import {Consent, DesktopError} from './consent.js';
+import {Consent, DesktopError, type InputReceipt} from './consent.js';
 import {ScreenLock} from './screen-lock.js';
-import {RustDriver, type Driver, type Image} from './driver.js';
+import {DriverBeforeSendError, RustDriver, type Driver, type Image} from './driver.js';
 import {windowImage, windowPoint, type ImageView, type Rect} from './image.js';
+import {matchExpectation, type ClickExpectation} from './expectation.js';
 
 interface WindowInfo {id:number; app:string; title:string; pid?:number; focused:boolean; bounds:Rect}
-interface Element {index:number; role:string; name?:string; text?:string; value?:string|number; states?:string[]; actions?:string[]}
+interface Element {index:number; parentIndex?:number; role:string; name?:string; text?:string; value?:string|number; states?:string[]; actions?:string[]}
 interface Snapshot {id:string; target:WindowInfo; snapshot?:string; elements:Element[]; view?:ImageView; capture?:CaptureArgs}
 export interface ObservationArgs {windowId?:number; focus?:boolean; query?:string}
 export interface CaptureArgs {windowId?:number; focus?:boolean; format?:'png'|'jpeg'; maxWidth?:number; crop?:Rect}
 export type Action =
-  | {kind:'click'; windowId:number; observationId:string; elementIndex?:number; x?:number; y?:number}
+  | {kind:'click'; windowId:number; observationId:string; elementIndex?:number; x?:number; y?:number; expect?:ClickExpectation}
   | {kind:'type'; windowId:number; observationId:string; text:string; elementIndex?:number}
   | {kind:'key'; windowId:number; observationId:string; key:string};
 export type KeyStep={key:string}|{text:string};
 interface Output {body:Record<string,unknown>; image?:Image}
+interface SessionDriver extends Driver {dispatch: Driver['call']}
+
+function accessFailure(error: unknown): boolean {
+  return error instanceof DesktopError && ['desktop_revoked','desktop_paused','consent_changed','screen_locked','screen_lock_state_unavailable'].includes(error.code);
+}
+function driverLost(error: unknown): boolean {
+  return error instanceof DesktopError && ['driver_unavailable','driver_disconnected','driver_version_mismatch'].includes(error.code);
+}
 
 function summarizeWindow(w: Record<string,any>):WindowInfo | undefined {
   const b = w.bounds;
@@ -33,9 +42,10 @@ function summarizeElement(n:Record<string,any>):Element[] {
   const states:string[] = Array.isArray(n.states)?n.states.filter((s:unknown)=>typeof s==='string'): [];
   const protectedText = /password|protected/i.test(n.role) || states.includes('protected');
   const text = n.text?.content, value=n.value?.text ?? n.value?.current;
-  const displayStates=states.filter(s=>['focused','selected','checked','editable','expanded','pressed','disabled','protected'].includes(s));
+  const displayStates=[...new Set(states.filter(s=>['focused','selected','checked','editable','expanded','pressed','disabled','protected','showing'].includes(s)))];
   const actions=Array.isArray(n.actions)?n.actions.filter((s:unknown)=>typeof s==='string' && s).slice(0,8):[];
-  return [{index:n.index,role:n.role,name:typeof n.name==='string'?n.name.slice(0,300):undefined,
+  const parentIndex=Number.isSafeInteger(n.parent_index)&&n.parent_index>=0&&n.parent_index!==n.index?n.parent_index:undefined;
+  return [{index:n.index,parentIndex,role:n.role,name:typeof n.name==='string'?n.name.slice(0,300):undefined,
     text:!protectedText&&typeof text==='string'&&text!==n.name?text.slice(0,1000):undefined,
     value:protectedText?undefined:typeof value==='number'?value:typeof value==='string'?value.slice(0,250):undefined,
     states:displayStates.length?displayStates:undefined, actions:actions.length?actions:undefined}];
@@ -54,7 +64,7 @@ export class DesktopSession {
   async status(){
     const grant=await this.consent.read();
     return {access:grant.access,backend:'linux-x11',driverVersion:'0.7.68',controllerActive:!!this.driver,
-      operations:['windows','observe','click','type','key','sequence','screenshot','handoff']};
+      operations:['windows','observe','click','type','key','sequence','screenshot','handoff','route']};
   }
   async handoff() {
     await this.consent.set('paused');
@@ -92,27 +102,49 @@ export class DesktopSession {
     if(current.epoch!==epoch || this.epoch!==epoch)throw new DesktopError('consent_changed');
     try {await this.lock.check();} catch(error){await this.consent.set('paused');this.stop();throw error;}
   }
-  private async run<T>(operation:(driver:Driver,epoch:string)=>Promise<T>) {
+  private async run<T>(operation:(driver:SessionDriver,epoch:string)=>Promise<T>, receipt?:InputReceipt) {
     if(this.busy) throw new DesktopError('desktop_busy');
     this.busy=true;
     if(this.idle) clearTimeout(this.idle);
+    let disconnect=false;
     try {
       const grant=await this.consent.read();
       if(grant.access!=='allowed') {this.stop();throw new DesktopError('desktop_'+grant.access);}
       const driver=await this.begin(grant.epoch);
-      const guarded:Driver={close:()=>{},call:async(name,args)=>{
+      const call=async(name:string,args:Record<string,unknown>,input:boolean)=>{
         await this.authorized(grant.epoch);
-        const packet=await driver.call(name,args);
+        if(input && receipt)receipt.uncertainStep=receipt.completedSteps+1;
+        const packet=await driver.call(name,args).catch(async error=>{
+          if(input && receipt && error instanceof DriverBeforeSendError)delete receipt.uncertainStep;
+          if(driverLost(error))disconnect=true;
+          await this.authorized(grant.epoch);
+          throw error;
+        });
+        if(input && receipt && packet.data.ok===true) {
+          receipt.completedSteps++;
+          delete receipt.uncertainStep;
+        }
         await this.authorized(grant.epoch);
         return packet;
-      }};
+      };
+      const guarded:SessionDriver={close:()=>{},call:(name,args)=>call(name,args,false),dispatch:(name,args)=>call(name,args,true)};
       const result=await operation(guarded,grant.epoch);
       await this.authorized(grant.epoch);
       return result;
     } catch(error) {
-      if(error instanceof DesktopError && ['driver_unavailable','driver_disconnected','driver_version_mismatch'].includes(error.code))this.stop();
+      if(driverLost(error))disconnect=true;
+      if(receipt){
+        if(accessFailure(error)) {
+          this.snapshot=undefined;
+          if(receipt.postObservation==='observed')receipt.postObservation='unavailable';
+        } else if(receipt.uncertainStep!==undefined) {
+          throw new DesktopError('action_outcome_unknown',receipt);
+        }
+        if(error instanceof DesktopError)throw new DesktopError(error.code,receipt);
+      }
       throw error;
     } finally {
+      if(disconnect)this.stop();
       this.busy=false;
       if(this.driver) {this.idle=setTimeout(()=>this.stop(),120_000);this.idle.unref();}
     }
@@ -152,7 +184,7 @@ export class DesktopSession {
     return w;
   }
 
-  private async read(driver:Driver, target:WindowInfo, query?:string, requireFocused=false):Promise<Output> {
+  private async read(driver:Driver, target:WindowInfo, query?:string, requireFocused=false) {
     const {data}=await driver.call('get_app_state',{window_id:target.id,include_screenshot:false,max_nodes:query?800:220,max_tree_bytes:query?0:24_000,tree_detail:'compact'});
     const window=data.window_context && summarizeWindow(data.window_context);
     if(data.window_error || !window || !sameWindow(target,window))throw new DesktopError('window_changed');
@@ -200,6 +232,19 @@ export class DesktopSession {
     });
   }
 
+  private async readExpected(driver:Driver,previous:Snapshot,expect:ClickExpectation):Promise<Output> {
+    const started=performance.now(), budget=expect.waitMs??0;
+    for(let reads=1;;reads++) {
+      const result=await this.read(driver,previous.target,undefined,true);
+      const evidence=matchExpectation(expect,result.body.elements,result.body.accessibility==='available',result.body.truncated);
+      const elapsedMs=Math.round(performance.now()-started);
+      if(evidence.matches.length || reads>=5 || elapsedMs>=budget) {
+        return {...result,body:{...result.body,expectation:{...evidence,reads,elapsedMs}}};
+      }
+      await delay(Math.min(Math.ceil(budget/4),budget-elapsedMs));
+    }
+  }
+
   private async afterInput(driver:Driver,previous:Snapshot):Promise<Output>{
     if(previous.capture){
       const current=await this.target(driver,previous.target.id);
@@ -222,45 +267,45 @@ export class DesktopSession {
     return s;
   }
 
-  private uncertain(error:unknown,details?:{completedSteps:number;uncertainStep?:number}):never {
+  private unavailable(receipt:InputReceipt,outcome:'stopped'|'dispatched'|'verified',error:unknown):Output {
     this.snapshot=undefined;
-    if(error instanceof DesktopError && ['desktop_revoked','desktop_paused','consent_changed','screen_locked','screen_lock_state_unavailable'].includes(error.code))throw new DesktopError(error.code,details);
-    if(error instanceof DesktopError && ['driver_unavailable','driver_disconnected'].includes(error.code))this.stop();
-    throw new DesktopError('action_outcome_unknown',details);
+    receipt.postObservation='unavailable';
+    if(accessFailure(error))throw error;
+    const reason=error instanceof DesktopError?error.code:'observation_failed';
+    return {body:{outcome,...receipt,reason,nextStep:'Inspect the focused window with desktop_observe. Continue from its current state. Do not replay acknowledged input.'}};
+  }
+
+  private async finishInput(receipt:InputReceipt,outcome:'dispatched'|'verified',observe:()=>Promise<Output>):Promise<Output>{
+    try {
+      const observed=await observe();
+      receipt.postObservation='observed';
+      return {...observed,body:{...observed.body,outcome,...receipt}};
+    }catch(error){return this.unavailable(receipt,outcome,error);}
   }
 
   sequence(windowId:number,observationId:string,steps:KeyStep[]):Promise<Output>{
     if(!steps.length||steps.length>8)throw new DesktopError('invalid_keyboard_sequence');
     for(const step of steps)if('text' in step && /[\x00-\x1f\x7f]/.test(step.text))throw new DesktopError('use_separate_key_for_control_character');
+    const receipt:InputReceipt={completedSteps:0,postObservation:'not_attempted'};
     return this.run(async driver=>{
       const s=await this.consume(driver,windowId,observationId);
-      let completed=0;
       for(const step of steps){
-        if(completed){
-          const current=await this.target(driver,windowId).catch(error=>{
-            if(error instanceof DesktopError && error.code==='window_not_found')return undefined;
-            this.uncertain(error,{completedSteps:completed});
-          });
-          if(!current?.focused || !sameView(s.target,current)){
-            return {body:{outcome:'stopped',reason:'window_changed',completedSteps:completed,nextStep:'Inspect the new window before continuing.'}};
-          }
+        if(receipt.completedSteps){
+          try{
+            const current=await this.target(driver,windowId);
+            if(!current.focused || !sameView(s.target,current))throw new DesktopError('window_changed');
+          }catch(error){return this.unavailable(receipt,'stopped',error);}
         }
-        try {
-          const key='key' in step;
-          const {data}=await driver.call(key?'press_key':'type_text',{window_id:windowId,delivery:'focus',...step});
-          if(data.ok!==true)throw new DesktopError('effect_unverified');
-          completed++;
-        }catch(error){this.uncertain(error,{completedSteps:completed,uncertainStep:completed+1});}
+        const {data}=await driver.dispatch('key' in step?'press_key':'type_text',{window_id:windowId,delivery:'focus',...step});
+        if(data.ok!==true || data.verified===false)throw new DesktopError('action_outcome_unknown');
       }
-      try {
-        const result=await this.afterInput(driver,s);
-        return {...result,body:{...result.body,outcome:'dispatched',completedSteps:completed}};
-      }catch(error){this.uncertain(error,{completedSteps:completed});}
-    });
+      return this.finishInput(receipt,'dispatched',()=>this.afterInput(driver,s));
+    },receipt);
   }
 
   act(action:Action):Promise<Output> {
     if(action.kind==='type' && action.elementIndex===undefined && /[\x00-\x1f\x7f]/.test(action.text))throw new DesktopError('use_separate_key_for_control_character');
+    const receipt:InputReceipt={completedSteps:0,postObservation:'not_attempted'};
     return this.run(async driver=>{
       const s=await this.consume(driver,action.windowId,action.observationId);
       const current=s.target;
@@ -282,12 +327,13 @@ export class DesktopSession {
         name='click';args={...target,...windowPoint(s.view,current.bounds,action.x,action.y),relative:true,delivery:'focus'};
       }
 
-      try {
-        const {data}=await driver.call(name,args);
-        if(data.ok!==true || data.verified===false)throw new DesktopError('effect_unverified');
-        const result=await this.afterInput(driver,s);
-        return {...result,body:{...result.body,outcome:data.verified===true?'verified':'dispatched'}};
-      }catch(error){this.uncertain(error);}
-    });
+      const {data}=await driver.dispatch(name,args);
+      if(data.ok!==true || data.verified===false)throw new DesktopError('action_outcome_unknown');
+      const expect=action.kind==='click'?action.expect:undefined;
+      const result=await this.finishInput(receipt,data.verified===true?'verified':'dispatched',
+        ()=>expect?this.readExpected(driver,s,expect):this.afterInput(driver,s));
+      if(expect && receipt.postObservation==='unavailable')result.body.expectation={status:'unavailable',matches:[]};
+      return result;
+    },receipt);
   }
 }

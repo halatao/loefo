@@ -7,6 +7,12 @@ import { createInterface } from 'node:readline';
 
 const [cli, directory] = process.argv.slice(2);
 const control = command => execFileSync(cli, [command], { encoding: 'utf8' });
+const reporting = action => JSON.parse(execFileSync(cli, ['reporting', action], {encoding:'utf8'}));
+assert.deepEqual(reporting('status'), {enabled:false});
+const enabled = reporting('enable');
+assert.deepEqual(enabled, {enabled:true,endpoint:'https://loefo-diagnostics.ondrej-halata.workers.dev/v1/diagnostics'});
+assert.deepEqual(reporting('status'), enabled);
+assert.deepEqual(reporting('disable'), {enabled:false});
 const child = spawn(cli, ['mcp'], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = createInterface({ input: child.stdout });
 const pending = new Map();

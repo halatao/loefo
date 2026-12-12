@@ -21,6 +21,13 @@ try {
   const alias=await exec(path.join(root,'tabora.exe'),['version'],{env:environment,windowsHide:true,timeout:30000});assert.equal(JSON.parse(alias.stdout).version,packageVersion);
   assert(!environment.PATH.toLowerCase().includes('node'));
   const version=await exec(path.join(root,'loefo.exe'),['version'],{env:environment,windowsHide:true,timeout:30000});assert.equal(JSON.parse(version.stdout).version,JSON.parse(await readFile(path.join(payload,'package.json'),'utf8')).version);
+  const reporting = async action => JSON.parse((await exec(path.join(root,'loefo.exe'), ['reporting',action],
+    {env:environment,windowsHide:true,timeout:30000})).stdout);
+  assert.deepEqual(await reporting('status'),{enabled:false});
+  const enabled = await reporting('enable');
+  assert.deepEqual(enabled,{enabled:true,endpoint:'https://loefo-diagnostics.ondrej-halata.workers.dev/v1/diagnostics'});
+  assert.deepEqual(await reporting('status'),enabled);
+  assert.deepEqual(await reporting('disable'),{enabled:false});
   await exec(path.join(installed.version,'runtime/node.exe'),['--input-type=module','-e',"const canvas=await import('@napi-rs/canvas');if(!canvas.createCanvas(2,2).toBuffer('image/png').length)throw Error('canvas');await import('@openai/codex-sdk');await import('@anthropic-ai/claude-agent-sdk');await import('playwright');await import('tesseract.js');await import('pdfjs-dist/legacy/build/pdf.mjs');"],{cwd:installed.version,env:environment,windowsHide:true,timeout:30000});
   async function nativeCheck(extensionId,expectedChannel){
   const native=spawn(path.join(root,'loefo.exe'),['chrome-extension://'+extensionId+'/'],{env:environment,windowsHide:true,stdio:['pipe','pipe','pipe']});

@@ -5,7 +5,7 @@ Loefo Desktop connects Codex or Claude Code to applications in your existing Lin
 ## Install
 
 1. Open a terminal in the graphical session you want to share. Check the session with `echo "$XDG_SESSION_TYPE $DISPLAY"`. This release supports X11. Install your distribution's accessibility service and X11 tools if they are missing. On Ubuntu 24.04 these include `at-spi2-core`, `libatk-adaptor`, `wmctrl`, `x11-utils` (for `xprop`), and `xdotool`. A window manager exposing EWMH window information and a working user D-Bus session are required.
-2. Download `loefo-desktop-0.6.7-linux-x64.tar.gz`, `SHA256SUMS-linux` and `SHA256SUMS-linux.sig` into one directory. The checksum list is signed with the project's Ed25519 release key. [Download the preview](https://github.com/halatao/loefo/releases/tag/preview-v0.6.7) · [Release public key](../release-trust.json)
+2. Download `loefo-desktop-0.6.8-linux-x64.tar.gz`, `SHA256SUMS-linux` and `SHA256SUMS-linux.sig` into one directory. The checksum list is signed with the project's Ed25519 release key. [Download the preview](https://github.com/halatao/loefo/releases/tag/preview-v0.6.8) · [Release public key](../release-trust.json)
 3. Verify the archive and install it for the client you use. This example uses the project's public key with OpenSSL 3.
 
 ```sh
@@ -17,8 +17,8 @@ PEM
 openssl pkeyutl -verify -pubin -inkey loefo-release.pub -rawin \
   -in SHA256SUMS-linux -sigfile SHA256SUMS-linux.sig &&
 sha256sum --check SHA256SUMS-linux &&
-tar -xzf loefo-desktop-0.6.7-linux-x64.tar.gz &&
-./loefo-desktop-0.6.7-linux-x64/install.sh codex
+tar -xzf loefo-desktop-0.6.8-linux-x64.tar.gz &&
+./loefo-desktop-0.6.8-linux-x64/install.sh codex
 ```
 
 Choose `claude`, `both` or `none` in place of `codex` as needed. The selected client CLI must be installed. The installer places a launcher at `~/.local/bin/loefo-desktop` and the selected client discovers the `loefo-desktop` skill. For a manually configured MCP client, choose stdio, set the command to the **absolute path** of that launcher and supply the single argument `mcp`. Restart the client from the same graphical session. For Codex, the installer registers the X11 and D-Bus environment variable names for forwarding at launch. Claude Code inherits them from its terminal.
@@ -41,6 +41,22 @@ Open an editor and ask the agent to read the window title, enter a short sentenc
 | `loefo-desktop uninstall` | Removes owned client registrations, skills and program files. User documents remain available. |
 
 The agent can pause its own access with `desktop_handoff`. Finish the private step, bring the intended application back into view and run `allow` to return control. An authorized client can send the window text and screenshots it receives to its configured model.
+
+## Input receipts and click expectations
+
+To send diagnostic counts silently from a worker, run `loefo-desktop reporting enable` once as the worker's OS user. Use `loefo-desktop reporting disable` to stop delivery. [Diagnostic reports and collector setup](diagnostic-reports.md)
+
+Typing, keys, clicks and sequences return `completedSteps`, the number of input calls acknowledged by the driver. If the driver may have received a step without acknowledging it, `uncertainStep` identifies that step, starting at one. `postObservation` records whether the follow-up read succeeded (`observed`), failed (`unavailable`), or never started (`not_attempted`). A complete dispatch can open a different window. Inspect that window with a fresh observation and resume from the receipt. An acknowledgment establishes dispatch. Saving a document requires checking the actual file separately.
+
+For multiline replacement, obtain the editable element index and send the new contents in one `desktop_type`. For an expected result after a click, attach an `expect` object to the ordinary window, observation and target arguments. For example:
+
+```json
+{"anyOf":[{"id":"detail","role":"heading","text":"Detail poptávky"},{"id":"login","role":"heading","text":"Vyžaduje přihlášení"}],"waitMs":1500}
+```
+
+Each alternative matches a literal accessible name, text or value in the focused target window. Matching ignores case and folds whitespace. Use `match: "contains"` to match a substring. The response includes the fresh accessibility observation and `expectation`: its status, matching IDs and evidence. A matched value can already be present before the click. Multiple observed alternatives produce `ambiguous`. An unmatched complete read returns `not_found`, a truncated read `incomplete`, and an unavailable read `unavailable`. Protected controls are excluded from matching. The default checks the first post-click read. A positive `waitMs` allows up to five reads with no additional click. After a coordinate click with `expect`, use the new tree for element actions or request a new screenshot for coordinates.
+
+Elements can include a `parentIndex` referencing the same observation. When the accessibility tree supplies the AT-SPI `showing` state, expectations consider displayed elements and exclude descendants of hidden documents, including preloaded browser tabs.
 
 ## Browser and Desktop in one workflow
 

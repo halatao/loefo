@@ -160,7 +160,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_PREVIEW: ${{ startsWith(github.ref_name, 'preview-v') }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/* --draft --prerelease="$RELEASE_PREVIEW" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          notes=(--generate-notes)
+          if [[ -f "docs/releases/$GITHUB_REF_NAME.md" ]]; then notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md"); fi
+          gh release create "$GITHUB_REF_NAME" release/* --draft --prerelease="$RELEASE_PREVIEW" --verify-tag --title "$GITHUB_REF_NAME" "${notes[@]}"
           gh release download "$GITHUB_REF_NAME" --dir verification
           for artifact in release/*; do cmp -- "$artifact" "verification/${artifact##*/}"; done
           if [ "$RELEASE_PREVIEW" = "true" ]; then

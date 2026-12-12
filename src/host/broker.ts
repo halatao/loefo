@@ -18,6 +18,7 @@ import {fileBeginSchema,fileChunkSchema,fileFinishSchema} from '../file-contract
 import {exportData} from './export-policy.js';
 import {UpdateChecker} from './updates.js';
 import {buildInfo} from '../build-info.js';
+import { SilentReporter } from './reporting-client.js';
 import {InstallationUpdates,MaintenanceGate,updateId} from './installation-updates.js';
 import {toolDefinitions} from '../browser-api.js';
 import {VaultSessionGrants} from './vault-session.js';
@@ -26,6 +27,7 @@ const installationUpdates=new InstallationUpdates(),maintenance=new MaintenanceG
 await mkdir(stateDir,{recursive:true,mode:0o700});
 const token=randomBytes(32).toString('hex'),osProtector=protector();
 const files=new ArtifactStore(stateDir);
+const reporting=new SilentReporter('browser',buildInfo.version,stateDir);
 const updateChecker=new UpdateChecker(buildInfo,stateDir);
 const service:HostService=new HostService(new Vault(path.join(stateDir,'vault.json'),osProtector),stateDir,()=>router.invalidateAll(),new VaultSessionGrants(path.join(stateDir,'vault-unlocks'),osProtector)),router=new BrokerRouter(new RunController(value=>service.vault.locked?value:service.vault.redact(value)),files,updateChecker);
 installationUpdates.startAutomatic(updateChecker);
@@ -37,6 +39,18 @@ const server=createServer(socket=>{
   clearTimeout(idle);const peer=new Peer(socket);peers.add(peer);
   let role:'extension'|'mcp'|undefined,profile:BrowserProfile|undefined,clientFingerprint:string|undefined;
   const owner=randomUUID(),authTimer=setTimeout(()=>peer.close(),20000);
+  async function callBrowser(command:string,payload:unknown,source?:'controller') {
+    try {
+      return await peer.call('browser',{command,payload,...(source?{source}:{})});
+    } catch (error) {
+      if (!command.startsWith('update.') && !['session.release','configuration.changed','files.invalidate','cancel'].includes(command) &&
+          error instanceof PilotError &&
+          ['connection_lost','ipc_protocol_error','ipc_timeout','browser_timeout'].includes(error.code)) {
+        reporting.record('browser.transport.unavailable');
+      }
+      throw error;
+    }
+  }
   peer.onclose=()=>{clearTimeout(authTimer);peers.delete(peer);void router.releaseOwner(owner);if(profile){router.disconnect(profile.id);service.releaseProfile(profile.id);}scheduleIdle();};
   peer.handler=async(command,payload)=>{
     await ready;
@@ -72,7 +86,7 @@ const server=createServer(socket=>{
           const activation=await router.maintenance('update.activate',id);
           if(activation.some(profile=>profile.code))throw new PilotError('extension_reload_failed');
           for(const connected of peers)connected.close();
-          server.close();await Promise.all([service.close(),files.close()]);process.exit(0);
+          reporting.close();server.close();await Promise.all([service.close(),files.close()]);process.exit(0);
         }
         throw new PilotError('unknown_command');
       }
@@ -100,7 +114,7 @@ const server=createServer(socket=>{
     if(command==='profile.register'){
       if(maintenance.updateId)throw new PilotError('update_maintenance');
       if(profile)throw new PilotError('already_registered');const parsed=profileSchema.parse(payload);
-      router.register({profile:parsed,call:(command,payload)=>peer.call('browser',{command,payload})});profile=parsed;
+      router.register({profile:parsed,call:callBrowser});profile=parsed;
       if(parsed.vaultEnabled===true)await service.restoreProfileUnlock(parsed.id,()=>{if(socket.destroyed)throw new PilotError('profile_disconnected');});
       else await service.revokeProfileUnlock(parsed.id);
       return profile;
@@ -138,7 +152,7 @@ const server=createServer(socket=>{
       if(maintenance.updateId)throw new PilotError('update_maintenance');
       const admitted=admitRun(p.payload,profile.activeProvider,profile.mode==='readonly');
       const profileId=profile.id;
-      return router.runs.start(owner,profileId,p.sessionId,admitted.provider,admitted.goal,(command,input)=>router.workflowCall({owner,profileId,sessionId:p.sessionId},(command,payload)=>router.execute(command,()=>peer.call('browser',{source:'controller',command,payload})),command,input),admitted.options);
+      return router.runs.start(owner,profileId,p.sessionId,admitted.provider,admitted.goal,(command,input)=>router.workflowCall({owner,profileId,sessionId:p.sessionId},(command,payload)=>router.execute(command,()=>callBrowser(command,payload,'controller')),command,input),admitted.options);
     }
     if(p.command==='run.status'||p.command==='run.cancel'){
       const input=z.object({runId:z.string().uuid()}).strict().parse(p.payload);
@@ -154,7 +168,7 @@ const server=createServer(socket=>{
 });
 // An idle broker can keep Chromium's native-host process job alive during close.
 // Retain a short reconnect grace, then await owned workers and staging cleanup.
-function scheduleIdle(){clearTimeout(idle);if(!peers.size)idle=setTimeout(()=>{server.close(()=>{void Promise.all([service.close(),files.close()]).then(()=>process.exit(0),()=>process.exit(1));});},2000);}
+function scheduleIdle(){clearTimeout(idle);if(!peers.size)idle=setTimeout(()=>{server.close(()=>{reporting.close();void Promise.all([service.close(),files.close()]).then(()=>process.exit(0),()=>process.exit(1));});},2000);}
 server.on('error',()=>process.exit(1));
 server.listen(brokerPipe(),async()=>{
   try{await files.cleanupPreviousRuns();await service.load();await writeFile(path.join(stateDir,'broker-auth.bin'),await osProtector.protect(Buffer.from(token)),{mode:0o600});initialized();scheduleIdle();}

@@ -28,6 +28,8 @@ Loefo gives an agent tools to work in a browser or desktop session you already h
 
 Download the Linux x64 archive, extract it, and run `./install.sh codex` or `./install.sh claude`. From a terminal in the graphical session, run `~/.local/bin/loefo-desktop allow` and reconnect the client. The archive includes the runtime, driver and skill. [Desktop installation and controls](docs/desktop.md) · [Measured Linux performance](docs/benchmarks/desktop-linux.md)
 
+From version 0.6.8, you can contribute background error and performance counts with one command. Run `~/.local/bin/loefo-desktop reporting enable` on Linux or `.\loefo.exe reporting enable` from the installed Loefo directory on Windows. The publisher receives counts for predefined events. Use `reporting status` to see the destination or `reporting disable` to stop. [Diagnostic reporting](docs/diagnostic-reports.md#enable-silent-reporting)
+
 ## Loefo Browser
 
 Loefo Browser is the new name for Tabora Browser. The extension reads pages and executes actions in your selected browser profile. A local host connects it to Codex or Claude through MCP and can store credentials in an optional encrypted vault. Existing installations can keep using the same profile and MCP tools. [Rename and compatibility](docs/browser-rename.md)

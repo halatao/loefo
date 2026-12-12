@@ -5,6 +5,11 @@ import path from 'node:path';
 
 export type Access = 'allowed' | 'paused' | 'revoked';
 export interface Grant {access: Access; epoch: string}
+export interface InputReceipt {
+  completedSteps: number;
+  uncertainStep?: number;
+  postObservation: 'not_attempted' | 'observed' | 'unavailable';
+}
 const absent: Grant = {access: 'revoked', epoch: ''};
 
 function runtimeRoots(uid:number) { return ['/run/user/'+uid, '/tmp']; }
@@ -28,7 +33,7 @@ export async function revokeAll() {
 }
 
 export class DesktopError extends Error {
-  constructor(public readonly code: string, public readonly details?:{completedSteps:number; uncertainStep?:number}) { super(code); }
+  constructor(public readonly code: string, public readonly details?: InputReceipt) { super(code); }
 }
 
 export function x11Available(env = process.env, platform = process.platform) {
