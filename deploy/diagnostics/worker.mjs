@@ -110,8 +110,10 @@ function actionsIdentity(loadKeys, now) {
 }
 
 async function fetchGitHubKeys() {
-  const response = await fetch(issuer+'/.well-known/jwks',{redirect:'error',signal:AbortSignal.timeout(4000)});
-  if (!response.ok) throw Error('GitHub key lookup failed');
+  // The deployed Workers compatibility date supports manual redirects.
+  const response = await fetch(issuer+'/.well-known/jwks',{redirect:'manual',signal:AbortSignal.timeout(8000),
+    headers:{Accept:'application/json','User-Agent':'loefo-diagnostic-collector'}});
+  if (response.status !== 200) throw Error('GitHub key lookup failed');
   return (await response.json()).keys;
 }
 
