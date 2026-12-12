@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync, rmSync } from 'node:fs';
 import { buildSync } from 'esbuild';
 import { installReporting } from '../scripts/distribution/install-reporting.mjs';
 import { originPermission, profilePaths, parseBrowserArgs } from '../scripts/setup-lib.mjs';
@@ -62,7 +62,8 @@ test('Windows setup preserves owned legacy registrations and rejects conflicts',
 });
 
 test('Windows source setup defaults on only for a new profile and respects explicit opt-out', {skip: process.platform !== 'win32'}, async t => {
-  const directory = mkdtempSync(path.join(os.tmpdir(),'loefo setup '));
+  // The runner's TEMP can contain a DOS alias. PowerShell resolves it before checking fixture writes.
+  const directory = realpathSync.native(mkdtempSync(path.join(os.tmpdir(),'loefo setup ')));
   t.after(() => rmSync(directory,{recursive:true,force:true}));
   mkdirSync(path.join(directory,'scripts/distribution'),{recursive:true});
   for (const script of ['install-host.ps1','physical-directory.ps1','install-reporting.mjs','distribution/install-reporting.mjs']) {
