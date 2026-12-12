@@ -37,7 +37,30 @@ async function triage(path, data) {
     headers:{Authorization:'Bearer '+value,'Content-Type':'application/json'},
     body:data && JSON.stringify(data),
   });
-  if(!res.ok) throw Error('Collector '+path.split('?')[0]+' HTTP '+res.status);
+  if(!res.ok) {
+    let reason='';
+    if(res.status===401) {
+      const {error}=await res.json().catch(()=>({}));
+      if(typeof error==='string' && /^oidc_[a-z_]{1,48}$/.test(error)) reason=' '+error;
+      try {
+        const [header,claims]=value.split('.').slice(0,2).map(part=>JSON.parse(Buffer.from(part,'base64url')));
+        const ref='halatao/loefo/.github/workflows/diagnostics.yml@refs/heads/main';
+        const now=Math.floor(Date.now()/1000);
+        console.error('GitHub OIDC metadata',JSON.stringify({
+          algorithm:header.alg==='RS256',keyIdPresent:typeof header.kid==='string', issuer:claims.iss==='https://token.actions.githubusercontent.com',
+          audience:claims.aud==='loefo-diagnostics', repository:claims.repository==='halatao/loefo',
+          repositoryId:[typeof claims.repository_id,String(claims.repository_id)==='1399602068'],
+          ownerId:[typeof claims.repository_owner_id,String(claims.repository_owner_id)==='99823777'],
+          main:claims.ref==='refs/heads/main',workflowRef:[typeof claims.workflow_ref,claims.workflow_ref===ref],
+          jobWorkflowRef:[typeof claims.job_workflow_ref,claims.job_workflow_ref===ref],
+          eventMatches:claims.event_name===process.env.GITHUB_EVENT_NAME,
+          runMatches:claims.run_id===process.env.GITHUB_RUN_ID,attemptMatches:claims.run_attempt===process.env.GITHUB_RUN_ATTEMPT,
+          secondsFromNow:[claims.nbf-now,claims.iat-now,claims.exp-now],
+        }));
+      } catch { /* The collector's bounded error code remains available. */ }
+    }
+    throw Error('Collector '+path.split('?')[0]+' HTTP '+res.status+reason);
+  }
   return res.json();
 }
 

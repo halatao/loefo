@@ -75,32 +75,37 @@ function actionsIdentity(loadKeys, now) {
   let cached, expires = 0;
   return async request => {
     const header = request.headers.get('Authorization') ?? '';
-    if (header.length > 15000 || !header.startsWith('Bearer ')) return;
+    if (header.length > 15000 || !header.startsWith('Bearer ')) return {error:'oidc_header'};
+    let stage='oidc_format';
     try {
       const parts = header.slice(7).split('.');
-      if (parts.length !== 3) return;
+      if (parts.length !== 3) return {error:stage};
       const [jwt,claims] = parts.slice(0,2).map(p=>JSON.parse(new TextDecoder().decode(decode(p))));
       const sec = Math.floor(now()/1000);
-      if (jwt.alg !== 'RS256' || typeof jwt.kid !== 'string' || !jwt.kid || jwt.kid.length > 256 ||
-          claims.iss !== issuer || claims.aud !== 'loefo-diagnostics' || claims.repository !== 'halatao/loefo' ||
-          claims.repository_id !== '1399602068' || claims.repository_owner_id !== '99823777' ||
-          claims.ref !== 'refs/heads/main' || claims.workflow_ref !== workflow ||
-          (claims.job_workflow_ref !== undefined && claims.job_workflow_ref !== workflow) ||
-          !['workflow_dispatch','schedule','push'].includes(claims.event_name) ||
-          ![claims.exp,claims.nbf,claims.iat].every(Number.isSafeInteger) ||
-          claims.exp <= sec || claims.nbf > sec+30 || claims.iat > sec+30 || claims.exp-claims.iat > 1200 ||
-          !/^\d{1,20}$/.test(claims.run_id) || !/^\d{1,8}$/.test(claims.run_attempt)) return;
+      if (jwt.alg !== 'RS256' || typeof jwt.kid !== 'string' || !jwt.kid || jwt.kid.length > 256) return {error:'oidc_alg'};
+      if (claims.iss !== issuer || claims.aud !== 'loefo-diagnostics') return {error:'oidc_recipient'};
+      if (claims.repository !== 'halatao/loefo' || claims.repository_id !== '1399602068' ||
+          claims.repository_owner_id !== '99823777') return {error:'oidc_repository'};
+      if (claims.ref !== 'refs/heads/main' || claims.workflow_ref !== workflow ||
+          (claims.job_workflow_ref !== undefined && claims.job_workflow_ref !== workflow)) return {error:'oidc_workflow'};
+      if (!['workflow_dispatch','schedule','push'].includes(claims.event_name)) return {error:'oidc_event'};
+      if (![claims.exp,claims.nbf,claims.iat].every(Number.isSafeInteger) || claims.exp <= sec ||
+          claims.nbf > sec+30 || claims.iat > sec+30 || claims.exp-claims.iat > 1200) return {error:'oidc_time'};
+      if (!/^\d{1,20}$/.test(claims.run_id) || !/^\d{1,8}$/.test(claims.run_attempt)) return {error:'oidc_run'};
+      stage='oidc_keys';
       if (!cached || now() >= expires) {
         cached = loadKeys().catch(error=>{ cached=undefined; throw error; });
         expires = now()+600000;
       }
       const keys = await cached;
       const jwk = keys.find(k=>k.kid===jwt.kid && k.kty==='RSA' && (!k.use || k.use==='sig') && (!k.alg || k.alg==='RS256'));
-      if (!jwk) return;
+      if (!jwk) return {error:'oidc_kid'};
+      stage='oidc_key_import';
       const key = await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
-      if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(parts[2]),new TextEncoder().encode(parts[0]+'.'+parts[1]))) return;
+      stage='oidc_signature';
+      if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(parts[2]),new TextEncoder().encode(parts[0]+'.'+parts[1]))) return {error:stage};
       return { owner:claims.run_id+'/'+claims.run_attempt, event:claims.event_name };
-    } catch { return; }
+    } catch { return {error:stage}; }
   };
 }
 
@@ -173,7 +178,7 @@ export function createWorker({now=Date.now,loadKeys=fetchGitHubKeys}={}) {
           return request.method==='POST' ? await collect(request,env.DB,now()) : reply(405);
         if (!['/v1/triage','/v1/triage/claim','/v1/triage/result'].includes(url.pathname)) return reply(404);
         const who = await identity(request);
-        if (!who) return reply(401);
+        if (who.error) return reply(401,{error:who.error});
         if (url.pathname==='/v1/triage') {
           if (request.method!=='GET') return reply(405);
           const version=url.searchParams.get('version');
