@@ -15,7 +15,10 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
 async function call(name, args={}) {
   const result = await client.callTool({name, arguments:args});
   const body = result.structuredContent ?? JSON.parse(result.content.find(item=>item.type==='text').text);
-  if (result.isError && name !== 'desktop_sequence') throw Error(name+' failed');
+  if (result.isError && name !== 'desktop_sequence') {
+    const code=typeof body.code==='string' && /^[a-z_]{1,60}$/.test(body.code) ? body.code : 'unknown';
+    throw Error(name+' failed: '+code);
+  }
   return {body,ok:!result.isError};
 }
 async function windowMatching(predicate) {

@@ -16,10 +16,19 @@ fi
 
 shift
 gsettings set org.gnome.desktop.interface toolkit-accessibility true
-openbox >/dev/null 2>&1 &
+openbox >"$HOME/openbox.log" 2>&1 &
 wm=$!
 echo 'Loefo fixture' > "$HOME/loefo-report-fixture.txt"
-mousepad --disable-server "$HOME/loefo-report-fixture.txt" >/dev/null 2>&1 &
+mousepad --disable-server "$HOME/loefo-report-fixture.txt" >"$HOME/mousepad.log" 2>&1 &
 editor=$!
 trap 'kill "$editor" "$wm" 2>/dev/null || true' EXIT
+for i in {1..120}; do
+  if wmctrl -lp | grep -q 'loefo-report-fixture.txt'; then break; fi
+  sleep .1
+done
+if ! wmctrl -lp | grep -q 'loefo-report-fixture.txt'; then
+  cat "$HOME/openbox.log" "$HOME/mousepad.log" >&2
+  echo 'The X11 window manager did not register the Mousepad fixture.' >&2
+  exit 1
+fi
 node "$2" "$1" "$3"
