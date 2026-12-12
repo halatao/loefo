@@ -75,6 +75,11 @@ function fromBot(issue, login) {
   return issue?.user?.type === 'Bot' && issue.user.login?.toLowerCase() === login;
 }
 
+function matchesIssue(entry, login, expectedMarker) {
+  return !entry?.pull_request && fromBot(entry,login) && typeof entry.body==='string' &&
+    entry.body.split(/\r?\n/).includes(expectedMarker);
+}
+
 async function verifyBot(request, login) {
   let identity;
   try {
@@ -92,7 +97,7 @@ async function verifyBot(request, login) {
 async function findExisting(request, login, expectedMarker) {
   for (let page = 1; page <= maxPages; page++) {
     let response, entries;
-    try { response = await request(endpoint + '?state=all&sort=created&direction=asc&per_page=100&creator=' + encodeURIComponent(login) + '&page=' + page); }
+    try { response = await request(endpoint + '?state=all&sort=created&direction=desc&per_page=100&page=' + page); }
     catch { throw Error('Could not check existing GitHub issues'); }
     if (response.status !== 200) throw Error('Could not check existing GitHub issues (HTTP ' + response.status + ')');
     try { entries = await response.json(); } catch { throw Error('Invalid GitHub issue listing'); }
@@ -102,7 +107,7 @@ async function findExisting(request, login, expectedMarker) {
           typeof entry.title !== 'string' || (entry.body !== null && typeof entry.body !== 'string')) {
         throw Error('Incomplete GitHub issue listing');
       }
-      if (!entry.pull_request && fromBot(entry, login) && entry.body?.split(/\r?\n/).includes(expectedMarker)) {
+      if (matchesIssue(entry, login, expectedMarker)) {
         return entry.number;
       }
     }
@@ -131,7 +136,14 @@ async function verifiedInstallation(options) {
 
 export async function lookupDiagnosticIssue(options = {}) {
   const { request, login } = await verifiedInstallation(options);
-  return findExisting(request, login, options.historicalAcceptance === true ? acceptanceMarker : marker);
+  const expectedMarker=options.historicalAcceptance === true ? acceptanceMarker : marker;
+  if(options.number === undefined) return findExisting(request,login,expectedMarker);
+  if(!Number.isSafeInteger(options.number) || options.number<1) throw Error('Invalid diagnostic issue number');
+  const response=await request(endpoint+'/'+options.number);
+  if(response.status===404) return null;
+  if(response.status!==200) throw Error('Could not read the recorded issue (HTTP '+response.status+')');
+  const entry=await response.json();
+  return entry.number===options.number && matchesIssue(entry,login,expectedMarker) ? entry.number : null;
 }
 
 // Only the internal maintainer or CI entry point calls this publisher.

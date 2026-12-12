@@ -105,7 +105,7 @@ test('a renamed closed issue on the next page suppresses creation, a matching PR
     urls.push(url);
     assert.equal(url.origin + url.pathname, 'https://api.github.com/repos/halatao/loefo/issues');
     assert.equal(url.searchParams.get('state'), 'all');
-    assert.equal(url.searchParams.get('creator'), bot.login);
+    assert.equal(url.searchParams.has('creator'), false);
     assert.equal(init.method ?? 'GET', 'GET');
     assert.equal(init.redirect, 'error');
     return urls.length === 1 ?
@@ -134,6 +134,22 @@ test('a copied marker from an outsider, a different bot or a non-bot cannot supp
   };
   assert.deepEqual(await publishDiagnosticIssue(report, publish, { env, fetch: authenticated(fetch) }), { status: 'created', number: 15 });
   assert.equal(requests, 2);
+});
+
+test('recorded numbers read the specific issue and recheck its marker, bot and type', async () => {
+  const draft=(await publishDiagnosticIssue(report,[],{historicalAcceptance:true})).issue;
+  const expected={...draft,number:5,user:bot};
+  for(const [entry,number] of [
+    [expected,5],[{...expected,number:6},null],[{...expected,user:{type:'User',login:bot.login}},null],
+    [{...expected,pull_request:{}},null],[{...expected,body:'different marker'},null],
+  ] as const) {
+    const fetch=authenticated(async(url,init)=>{
+      assert.equal(url,'https://api.github.com/repos/halatao/loefo/issues/5');
+      assert.equal(init.method ?? 'GET','GET');
+      return Response.json(entry);
+    });
+    assert.equal(await lookupDiagnosticIssue({env,fetch,historicalAcceptance:true,number:5}),number);
+  }
 });
 
 test('incomplete or rate-limited listings never reach the create endpoint', async () => {

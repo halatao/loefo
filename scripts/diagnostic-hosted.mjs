@@ -145,6 +145,14 @@ async function summary(message) {
   if(process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,message+'\n');
 }
 
+async function verifyNumber(number) {
+  for(let attempt=0;attempt<4;attempt++) {
+    if(await lookupDiagnosticIssue({...githubOptions,number})===number) return;
+    await delay(500*2**attempt);
+  }
+  throw Error('Recorded issue '+number+' did not match its bot and marker in GitHub');
+}
+
 async function run(folder) {
   const {cli,build}=await prepare(folder);
   const claim={scope,version,build};
@@ -163,9 +171,11 @@ async function run(folder) {
     return;
   }
   if(reserved.status==='published') {
-    const number=await lookupDiagnosticIssue(githubOptions);
-    assert.equal(number,reserved.number);
-    await summary('Verified existing issue https://github.com/halatao/loefo/issues/'+number);
+    await verifyNumber(reserved.number);
+    const duplicate=await reserve();
+    assert.equal(duplicate.status,'published');
+    assert.equal(duplicate.number,reserved.number);
+    await summary('Verified existing issue and a deduplicated second claim: https://github.com/halatao/loefo/issues/'+reserved.number);
     return;
   }
   if(reserved.status!=='claimed') {
@@ -197,7 +207,7 @@ async function run(folder) {
   const again=await reserve();
   assert.equal(again.status,'published');
   assert.equal(again.number,publication.number);
-  assert.equal(await lookupDiagnosticIssue(githubOptions),publication.number);
+  await verifyNumber(publication.number);
   await summary('Verified the GitHub App issue and a deduplicated second claim: https://github.com/halatao/loefo/issues/'+publication.number);
 }
 

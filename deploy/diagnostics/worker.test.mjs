@@ -10,7 +10,7 @@ const {privateKey,publicKey} = generateKeyPairSync('rsa',{modulusLength:2048});
 const jwk = {...publicKey.export({format:'jwk'}),kid:'local-test',use:'sig'};
 const version='0.6.7', build='1'.repeat(64), origin='https://collector.example';
 
-function fixture(t) {
+function fixture(t, testKeySet=true) {
   const sqlite=new DatabaseSync(':memory:');
   sqlite.exec(schema);
   t.after(()=>sqlite.close());
@@ -28,7 +28,7 @@ function fixture(t) {
     catch(error){sqlite.exec('ROLLBACK');throw error;}
   }}};
   let time=Date.now();
-  const worker=createWorker({now:()=>time,loadKeys:async()=>[jwk]});
+  const worker=createWorker({now:()=>time,...(testKeySet?{loadKeys:async()=>[jwk]}:{})});
   const call = (path, body, token) => worker.fetch(new Request(origin+path,{
     method:body===undefined?'GET':'POST',
     headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
@@ -79,6 +79,24 @@ test('triage rejects unsigned, expired and foreign GitHub workflows and producti
   assert.equal((await f.call('/v1/triage/claim',{version,build},f.token({event_name:'push'}))).status,403);
   assert.equal((await f.call('/v1/triage/claim',{version,build,scope:'acceptance'},f.token({event_name:'schedule'}))).status,403);
   assert.deepEqual(await (await f.call(query,undefined,signed)).json(),{occurrences:0,latestAt:0,due:false});
+});
+
+test('GitHub key lookup uses the supported manual redirect mode and accepts only the pinned issuer response',async t=>{
+  const f=fixture(t,false);
+  let requests=0;
+  t.mock.method(globalThis,'fetch',async (url,options)=>{
+    assert.equal(url,'https://token.actions.githubusercontent.com/.well-known/jwks');
+    assert.equal(options.redirect,'manual');
+    requests++;
+    return requests===1 ? new Response(null,{status:302,headers:{location:'https://example.org/keys'}}) :
+      Response.json({keys:[jwk]});
+  });
+  const path='/v1/triage?version='+version;
+  const refused=await f.call(path,undefined,f.token());
+  assert.equal(refused.status,401);
+  assert.deepEqual(await refused.json(),{error:'oidc_keys'});
+  assert.equal((await f.call(path,undefined,f.token())).status,200);
+  assert.equal(requests,2);
 });
 
 test('acceptance and production are separate; an interrupted POST is reconciled without a second create',async t=>{
