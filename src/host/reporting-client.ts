@@ -54,20 +54,45 @@ async function windowsPrivacy(dir: string, configure: boolean) {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent().User
     $sidType = [Security.Principal.SecurityIdentifier]
     $dir = [IO.DirectoryInfo]::new($env:LOEFO_REPORT_PRIVATE_DIRECTORY)
-    if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
-    $acl = $dir.GetAccessControl()
-    if ($acl.GetOwner($sidType) -ne $id) { throw 'Foreign owner' }
-    if ($env:LOEFO_REPORT_SET_ACL -eq '1') {
-      $acl.SetAccessRuleProtection($true,$false)
-      foreach ($r in @($acl.GetAccessRules($true,$false,$sidType))) { $acl.RemoveAccessRuleSpecific($r) }
-      $rule = [Security.AccessControl.FileSystemAccessRule]::new($id,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
-      $acl.AddAccessRule($rule)
-      $dir.SetAccessControl($acl)
+    $setup = $env:LOEFO_REPORT_SET_ACL -eq '1'
+    $stage = 'create'
+    try {
+      if ($setup) {
+        $rule = [Security.AccessControl.FileSystemAccessRule]::new($id,'FullControl','ContainerInherit,ObjectInherit','None','Allow')
+        if (!$dir.Exists) {
+          # An elevated account can otherwise create a directory owned by the Administrators group.
+          $private = [Security.AccessControl.DirectorySecurity]::new()
+          $private.SetOwner($id)
+          $private.SetAccessRuleProtection($true,$false)
+          $private.AddAccessRule($rule)
+          $dir.Create($private)
+          $dir.Refresh()
+        }
+      }
+      $stage = 'owner'
+      if ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected link' }
       $acl = $dir.GetAccessControl()
-    }
-    if (!$acl.AreAccessRulesProtected) { throw 'Inherited permissions' }
-    foreach ($r in $acl.GetAccessRules($true,$true,$sidType)) {
-      if ($r.AccessControlType -eq 'Allow' -and $r.IdentityReference -ne $id) { throw 'Non-private permissions' }
+      if (!$acl.GetOwner($sidType).Equals($id)) { throw 'Foreign owner' }
+      if ($setup) {
+        $stage = 'configure'
+        $acl.SetAccessRuleProtection($true,$false)
+        foreach ($r in @($acl.GetAccessRules($true,$false,$sidType))) { $acl.RemoveAccessRuleSpecific($r) }
+        $acl.AddAccessRule($rule)
+        $dir.SetAccessControl($acl)
+        $acl = $dir.GetAccessControl()
+      }
+      $stage = 'verify'
+      if (!$acl.AreAccessRulesProtected) { throw 'Inherited permissions' }
+      $hasUserRule = $false
+      foreach ($r in $acl.GetAccessRules($true,$true,$sidType)) {
+        if ($r.AccessControlType -ne 'Allow') { continue }
+        if (!$r.IdentityReference.Equals($id)) { throw 'Non-private permissions' }
+        $hasUserRule = $true
+      }
+      if (!$hasUserRule) { throw 'Missing user rule' }
+    } catch {
+      [Console]::Error.WriteLine($stage)
+      exit 1
     }`;
   const executable = path.join(process.env.SystemRoot ?? 'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
   try {
@@ -75,16 +100,21 @@ async function windowsPrivacy(dir: string, configure: boolean) {
       windowsHide:true,timeout:6000,maxBuffer:16384,
       env:{...process.env, LOEFO_REPORT_PRIVATE_DIRECTORY:dir, LOEFO_REPORT_SET_ACL:configure ? '1' : '0'},
     });
-  } catch { throw Error('A private diagnostics directory is required'); }
+  } catch (error) {
+    const stage = (error as {stderr?:string}).stderr?.trim();
+    const reason = stage && ['create','owner','configure','verify'].includes(stage) ? stage : 'permissions';
+    throw Error('A private diagnostics directory is required (' + reason + ')');
+  }
 }
 
 async function privateDir(dir: string, configure = false) {
+  if (process.platform === 'win32' && configure) await windowsPrivacy(dir,true);
   const info = await lstat(dir);
   if (!info.isDirectory() || !privatePermissions(info)) throw Error('A private diagnostics directory is required');
   if (process.platform === 'win32') {
     const identity = info.dev + '/' + info.ino + '/' + info.birthtimeMs;
     if (configure || checkedDirs.get(dir) !== identity) {
-      await windowsPrivacy(dir,configure);
+      if (!configure) await windowsPrivacy(dir,false);
       if (checkedDirs.size >= 32) checkedDirs.clear();
       checkedDirs.set(dir,identity);
     }
@@ -138,7 +168,7 @@ async function write(dir: string, state: State) {
 export async function configureReporting(directory: string, endpoint: string | null): Promise<void> {
   if (endpoint !== null && !validEndpoint(endpoint)) throw Error('Use HTTPS or a loopback HTTP endpoint without credentials, query or fragment');
   const dir = channel(directory);
-  if (endpoint !== null) await mkdir(dir,{recursive:true,mode:0o700});
+  if (endpoint !== null) await mkdir(process.platform === 'win32' ? path.dirname(dir) : dir,{recursive:true,mode:0o700});
   try { await privateDir(dir,endpoint !== null); } catch (e) { if (endpoint === null && missing(e)) return; throw e; }
   await exclusive(dir, async () => {
     if (endpoint === null) {

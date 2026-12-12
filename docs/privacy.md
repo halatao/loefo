@@ -1,6 +1,6 @@
 # Loefo Browser privacy policy
 
-**Updated 12 December 2026 for Loefo 0.6.8**
+**Updated 12 December 2026 for Loefo 0.6.9**
 
 Publisher and contact: Ondřej Halata, **ondrej@halatao.cz**. Project: [Loefo](../README.md).
 

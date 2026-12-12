@@ -16,7 +16,7 @@ In a trusted maintainer job, the same publisher accepts `--publish --confirmed-c
 
 ## Enable silent reporting
 
-Loefo 0.6.8 includes the publisher's HTTPS collector. Run the command once as the OS user who runs Loefo. Worker operators can run it during provisioning. The setting persists across agent sessions and takes effect in a running host. Each matching operation queues its report in the background. The initial setting is off.
+Loefo 0.6.9 includes the publisher's HTTPS collector. Run the command once as the OS user who runs Loefo. Worker operators can run it during provisioning. The setting persists across agent sessions and takes effect in a running host. Each matching operation queues its report in the background. The initial setting is off.
 
 ```sh
 loefo-desktop reporting enable
