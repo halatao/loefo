@@ -177,6 +177,8 @@ API references: [Codex App Server](https://learn.chatgpt.com/docs/app-server), [
 
 New installations default to `%LOCALAPPDATA%\Loefo`. An existing `%LOCALAPPDATA%\TaboraBrowser` state directory stays in place. Installation resolves its physical Windows location and saves it in the generated `dist/native-host/state.json`; the native host, MCP server and managed browser all use that location. This also handles Microsoft Store/MSIX clients whose AppData writes are redirected into a package's `LocalCache`. Existing data stays in place. If the resolved location is inside a client package, uninstalling that client can remove it; use an explicit `LOEFO_STATE_DIR` outside the package for storage independent of the client. Managed profiles live under `managed\<name>`; their `config.json` contains allowed origins and `browser.log` contains startup diagnostics. `LOEFO_STATE_DIR` overrides the root; use the same absolute directory for browser and MCP. Setup carries an explicitly set override into MCP registration. The original Browser Pilot prototype has a separate host identity and data directory; nothing is imported automatically.
 
+Fresh installations send [diagnostic counts](diagnostic-reports.md#control-diagnostic-reporting) to Loefo in the background. Use `-NoReporting` with `scripts/setup.ps1` or `scripts/install-host.ps1` to opt out. To stop reporting later, run `node scripts/cli.mjs reporting disable`.
+
 To update, stop managed profiles, `git pull --ff-only`, then rerun setup. Reload unpacked extensions in ordinary profiles. Do not move/delete the checkout while installed. Registrations are idempotent for the same checkout; a different checkout produces a conflict instead of replacing it.
 
 Since 0.5.6, MCP use starts a nonblocking repository version check. The agent receives a separate once-per-connection update notice and local installation steps when a newer version exists. `browser_update_check` supports an explicit refresh; failures return `unavailable`. Checks never install or reload anything. See [update checks](updates.md) for cache, source and opt-out details, and [background reliability](background-reliability.md) for `browser_diagnostics` and interrupted sessions.
@@ -188,7 +190,7 @@ To uninstall, stop each managed profile, remove Loefo from the browser's extensi
 ```powershell
 npm ci
 npm run check
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-host.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/install-host.ps1 -NoReporting
 npx playwright install chromium
 npm run test:native
 npm run test:managed

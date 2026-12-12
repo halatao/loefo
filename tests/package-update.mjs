@@ -12,7 +12,8 @@ const store=process.argv.includes('--store'),rollback=process.argv.includes('--r
 await mkdir(base,{recursive:true});const directory=await mkdtemp(path.join(base,'package-update-'));
 const root=path.join(directory,'app'),state=path.join(directory,'state'),target=path.join(directory,'next-payload');
 try{
-  const old=await install(payload,root,{stateDir:state,registration(){},...(store?{extensionChannel:'store'}:{})});
+  const old=await install(payload,root,{stateDir:state,noReporting:true,registration(){},...(store?{extensionChannel:'store'}:{})});
+  assert.deepEqual(old.reporting,{enabled:false});
   // Reproduce a legacy stable root whose updater changes only the version pointer.
   if(!store){
     await atomicJson(path.join(root,'installation.json'),{...old.config,product:'tabora-browser'});
@@ -41,6 +42,7 @@ try{
   const descriptor=await json(path.join(target,'package-info.json'),16_000_000);descriptor.versionId=next.version+'-'+next.fingerprint.slice(0,16);
   for(const relative of changed)descriptor.inventory[relative]=await hashFile(path.join(target,relative));await atomicJson(path.join(target,'package-info.json'),descriptor);
   const result=await install(target,root,{registration(){}});assert.equal(result.status,'scheduled');
+  assert.deepEqual(result.reporting,{enabled:false},'staged upgrade preserves the opt-out');
   const job=path.join(state,'updates',result.updateId,'journal.json'),deadline=Date.now()+240000;let status;
   for(;;){status=await json(job);if(['mcp_restart_required','rolled_back','recovery_required'].includes(status.status))break;if(Date.now()>deadline)throw new Error('Update deadline: '+JSON.stringify({status:status.status,checkpoint:status.checkpoint,code:status.code}));await new Promise(resolve=>setTimeout(resolve,500));}
   if(rollback){

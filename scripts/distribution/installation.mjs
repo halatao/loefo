@@ -9,6 +9,7 @@ import {compare} from './release.mjs';
 import {zip} from './archive.mjs';
 import {directoryIsIdle} from './process-check.mjs';
 import {resolveStateDirectory} from '../state-directory.mjs';
+import {installReporting} from './install-reporting.mjs';
 import {preserveExtensionPermissions} from './extension-permissions.mjs';
 import {extensionIdentities,hasUnpackedExtension} from './extension-identity.mjs';
 
@@ -90,7 +91,7 @@ async function upgradeLocal(payload,existing,validated,channel,policy) {
   execFileSync(path.join(existing.root,'tabora.exe'),['update','apply',id,ticket],{windowsHide:true,stdio:'pipe'});
   return {...existing,status:'scheduled',updateId:id};
 }
-export async function install(payload,root,{stateDir,policy,migrateFrom,registration=register,channel,extensionChannel}={}) {
+export async function install(payload,root,{stateDir,policy,migrateFrom,registration=register,channel,extensionChannel,noReporting=false}={}) {
   if(process.platform!=='win32')throw new Error('windows_required');
   const validated=await validatePayload(payload),{id,extensionId}=validated;
   const resolveScript=path.join(payload,'scripts/distribution/resolve-install.ps1');
@@ -111,6 +112,7 @@ export async function install(payload,root,{stateDir,policy,migrateFrom,registra
     if(existing.config.extensionId!==validated.extensionId)throw new Error('extension_identity_migration_required');
     if(migrateFrom){const source=await json(path.join(path.resolve(migrateFrom),'dist/native-host/state.json'));if(source.version!==1||!path.isAbsolute(source.stateDir)||path.resolve(source.stateDir).toLowerCase()!==path.resolve(existing.config.stateDir).toLowerCase())throw new Error('migration_state_mismatch');}
     if(extensionChannel&&extensionChannel!==existing.config.installKind)throw new Error('extension_channel_migration_required');
+    existing.reporting=await installReporting(payload,existing.config.stateDir,{fresh:false,disable:noReporting});
     if(existing.config.current!==id)return upgradeLocal(payload,existing,validated,channel??existing.config.channel,policy);
     await repairProgram(payload,existing);await repairEntryPoints(payload,existing);
     if(channel||policy){existing.config.channel=channel??existing.config.channel;existing.config.policy=policy??existing.config.policy;await atomicJson(path.join(root,'installation.json'),existing.config);}
@@ -136,7 +138,8 @@ export async function install(payload,root,{stateDir,policy,migrateFrom,registra
   for(const name of ['loefo.exe','tabora.exe'])await copyFile(path.join(version,name),path.join(root,name),constants.COPYFILE_EXCL);
   const config={schema:1,product:'loefo',id:randomUUID(),current:id,requestedInstallRoot,stateDir,requestedStateDir,extensionId,installKind:extensionChannel??'unpacked',channel:selectedChannel,policy:policy??'notify',sequence:0};
   await atomicJson(path.join(root,'installation.json'),config);
-  registration(root,{migrateFrom});return {root,config,version};
+  const reporting=await installReporting(payload,stateDir,{fresh:!migrateFrom,disable:noReporting});
+  registration(root,{migrateFrom});return {root,config,version,reporting};
 }
 export async function removeRegistration(root) {await installation(root);register(root,{unregister:true});return {unregistered:true,dataRetained:true};}
 export async function validateUninstall(root){

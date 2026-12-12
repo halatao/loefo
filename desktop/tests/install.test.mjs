@@ -48,7 +48,12 @@ async function makeFixture(){
   await Promise.all([home,mock,...['bin','runtime','lib','skills/loefo-desktop'].map(d=>path.join(pkg,d))].map(d=>mkdir(d,{recursive:true})));
   const env={...process.env,HOME:home,XDG_DATA_HOME:path.join(home,'data'),CODEX_HOME:path.join(home,'custom-codex'),CLAUDE_CONFIG_DIR:path.join(home,'custom-claude'),PATH:mock+':'+process.env.PATH,MOCK_DIR:mock,TEST_NODE:process.execPath};
   await writeFile(path.join(pkg,'package.json'),JSON.stringify({name:'loefo-desktop',version:'0.6.7',type:'module'}));
-  await writeFile(path.join(pkg,'lib/cli.mjs'),'');await copyFile(path.join(source,'install.mjs'),path.join(pkg,'lib/install.mjs'));
+  await writeFile(path.join(pkg,'lib/cli.mjs'),`import {appendFileSync} from 'node:fs';
+    const [command,action,mode]=process.argv.slice(2);
+    if(command!=='reporting'||action!=='setup')throw Error('Unexpected installer command');
+    if(process.env.FAIL_REPORTING)process.exit(1);
+    appendFileSync(process.env.MOCK_DIR+'/reporting',mode+'\\n');`);
+  await copyFile(path.join(source,'install.mjs'),path.join(pkg,'lib/install.mjs'));
   await copyFile(path.join(source,'install.sh'),path.join(pkg,'install.sh'));await chmod(path.join(pkg,'install.sh'),0o755);
   await executable(path.join(pkg,'runtime/node'),'#!/bin/sh\nexec "$TEST_NODE" "$@"\n');
   await executable(path.join(pkg,'bin/computer-use-linux'),'#!/bin/sh\nexit 0\n');
@@ -57,7 +62,7 @@ async function makeFixture(){
   await writeFile(path.join(mock,'client.mjs'),fakeClient);
   for(const name of ['codex','claude'])await executable(path.join(mock,name),'#!/bin/sh\nexec "$TEST_NODE" "$MOCK_DIR/client.mjs" '+name+' "$@"\n');
   const command=path.join(home,'.local/bin/loefo-desktop'),root=path.join(env.XDG_DATA_HOME,'loefo-desktop');
-  return {dir,home,pkg,env,mock,command,root,install:(clients,extra={})=>exec(path.join(pkg,'install.sh'),[clients],{env:{...env,...extra}}),uninstall:()=>exec(command,['uninstall'],{env})};
+  return {dir,home,pkg,env,mock,command,root,install:(clients,extra={},...options)=>exec(path.join(pkg,'install.sh'),[clients,...options],{env:{...env,...extra}}),uninstall:()=>exec(command,['uninstall'],{env})};
 }
 
 test('Linux installs both clients, upgrades in place and preserves unrelated files and settings',{skip:process.platform!=='linux'},async()=>{
@@ -71,12 +76,35 @@ test('Linux installs both clients, upgrades in place and preserves unrelated fil
     await t.install('both');assert.equal(JSON.parse(await readFile(config)).preference,'keep');assert.deepEqual(JSON.parse(await readFile(config)).envVars.slice(0,2),['PRESERVE_ME','DISPLAY']);
     await writeFile(path.join(t.pkg,'package.json'),JSON.stringify({name:'loefo-desktop',version:'0.6.8',type:'module'}));
     await t.install('both');assert.equal(await readlink(path.join(t.root,'current')),'versions/0.6.8');
+    assert.equal(await readFile(path.join(t.mock,'reporting'),'utf8'),'fresh\nexisting\nexisting\n');
     const document=path.join(t.root,'versions/0.6.7/user-notes.txt');await writeFile(document,'user notes');
     const edited=path.join(t.root,'versions/0.6.7/lib/cli.mjs');await writeFile(edited,'local edits');
     await t.uninstall();assert.equal(await readFile(path.join(t.home,'revoked'),'utf8'),'revoked');
     assert.equal(await readFile(document,'utf8'),'user notes');assert.equal(await readFile(edited,'utf8'),'local edits');
     assert.deepEqual(JSON.parse(await readFile(config)),{preference:'keep'});
     for(const file of [t.command,codex,claude])await assert.rejects(lstat(file),{code:'ENOENT'});
+  }finally{await rm(t.dir,{recursive:true,force:true});}
+});
+test('Linux applies an opt-out before registration and keeps it when retrying the first install',{skip:process.platform!=='linux'},async()=>{
+  const t=await makeFixture();
+  try{
+    await assert.rejects(t.install('codex',{},'--no-reportin'),/Usage/);
+    await assert.rejects(t.install('codex',{},'--no-reporting','--no-reporting'),/Usage/);
+    await assert.rejects(t.install('codex',{FAIL_ADD:'codex'},'--no-reporting'),/Could not register/);
+    await t.install('codex');
+    assert.equal(await readFile(path.join(t.mock,'reporting'),'utf8'),'disabled\nexisting\n');
+    await t.uninstall();
+  }finally{await rm(t.dir,{recursive:true,force:true});}
+});
+test('Linux warns on unknown reporting status but refuses a failed explicit opt-out',{skip:process.platform!=='linux'},async()=>{
+  const t=await makeFixture();
+  try{
+    const {stderr}=await t.install('none',{FAIL_REPORTING:'1'});
+    assert.match(stderr,/reporting status is unknown/);
+    await assert.rejects(t.install('none',{FAIL_REPORTING:'1'},'--no-reporting'),/Could not turn off/);
+    await t.install('none');
+    assert.equal(await readFile(path.join(t.mock,'reporting'),'utf8'),'existing\n');
+    await t.uninstall();
   }finally{await rm(t.dir,{recursive:true,force:true});}
 });
 test('Linux permits client-free install and retries a partially registered client',{skip:process.platform!=='linux'},async()=>{

@@ -10,6 +10,8 @@ Stable is the default update channel. `loefo.exe install --channel preview` expl
 
 ## Install a prepared ZIP
 
+On a new installation, Loefo sends counts of predefined errors and possible extra reads to the publisher's HTTPS collector in the background. Add `--no-reporting` to the command below to opt out. After installation, run `.\loefo.exe reporting disable` in the installed directory to stop reporting and discard pending batches. Updates retain your preference and any custom endpoint. [Report contents](diagnostic-reports.md#control-diagnostic-reporting)
+
 Extract the complete Windows x64 ZIP into a temporary folder, then run:
 
 ```powershell

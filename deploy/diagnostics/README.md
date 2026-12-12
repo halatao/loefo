@@ -1,6 +1,6 @@
 # Hosted Loefo diagnostics
 
-The public collector accepts `POST https://loefo-diagnostics.ondrej-halata.workers.dev/v1/diagnostics`. It runs as the `loefo-diagnostics` Cloudflare Worker. Its sole binding, `DB`, targets the dedicated `loefo-diagnostics` D1 database. The native Browser and Desktop clients can send reports after the owner enables reporting. The Worker has no GitHub credentials.
+The public collector accepts `POST https://loefo-diagnostics.ondrej-halata.workers.dev/v1/diagnostics`. It runs as the `loefo-diagnostics` Cloudflare Worker. Its sole binding, `DB`, targets the dedicated `loefo-diagnostics` D1 database. Fresh Browser and Desktop installations enable reporting by default from 0.6.10. [Client settings and opt-out](../../docs/diagnostic-reports.md#control-diagnostic-reporting)
 
 ## Operate the collector
 

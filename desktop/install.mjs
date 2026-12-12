@@ -158,7 +158,7 @@ async function switchVersion(version,state) {
   const temp=path.join(root,'.current-'+randomUUID());
   await symlink(next,temp);await rename(temp,current);
 }
-async function install(targets,state) {
+async function install(targets,state,disableReporting) {
   const selected={codex:['codex'],claude:['claude'],both:['codex','claude'],none:[]}[targets];
   if(!Array.isArray(selected))throw new Error('Choose codex, claude, both or none.');
   const pkg=JSON.parse(await readFile(path.join(packageRoot,'package.json'),'utf8'));
@@ -174,7 +174,8 @@ async function install(targets,state) {
   }
   if(!state){
     if((await readdir(root)).length)throw new Error('Refusing to adopt a nonempty installation directory: '+root);
-    state={schema:1,product:name,root,versions:{},clients:[],ownsLauncher:await linkStatus(launcher,binary)==='missing'};
+    state={schema:1,product:name,root,versions:{},clients:[],ownsLauncher:await linkStatus(launcher,binary)==='missing',
+      pendingReporting:disableReporting?'disabled':'fresh'};
     await save(state);
   }
   await mkdir(versions,{recursive:true});await directory(versions);
@@ -194,6 +195,18 @@ async function install(targets,state) {
       state.versions[pkg.version]=packaged;await save(state);
       await rename(staging,destination);
     }finally{await rm(staging,{recursive:true,force:true});}
+  }
+  // Apply the choice before a client can start the newly installed MCP server.
+  const mode=disableReporting?'disabled':state.pendingReporting??'existing';
+  const setup=spawnSync(process.execPath,[path.join(packageRoot,'lib/cli.mjs'),'reporting','setup',mode],
+    {stdio:['ignore','inherit','ignore'],timeout:20000});
+  if(setup.status!==0){
+    if(mode==='disabled')throw new Error('Could not turn off diagnostic reporting.');
+    console.warn('Diagnostic reporting status is unknown. Check with ~/.local/bin/loefo-desktop reporting status.');
+  }
+  if(state.pendingReporting){
+    delete state.pendingReporting;
+    await save(state);
   }
   await switchVersion(pkg.version,state);await ensureLink(launcher,binary);
   for(const {p,registration,skillStatus} of prepared){
@@ -253,8 +266,10 @@ async function uninstall(state) {
 const lock=createServer(socket=>socket.destroy());
 try{
   if(process.platform!=='linux')throw new Error('Loefo Desktop requires Linux.');
-  const [operation,target,...extra]=commandArgs;
-  if(extra.length||!['install','uninstall'].includes(operation)||operation==='uninstall'&&target)throw new Error('Expected install CLIENT or uninstall.');
+  const [operation,target,option]=commandArgs;
+  const valid=operation==='install' && (commandArgs.length===2 || (commandArgs.length===3 && option==='--no-reporting'))
+    || operation==='uninstall' && commandArgs.length===1;
+  if(!valid)throw new Error('Expected install CLIENT [--no-reporting] or uninstall.');
   const digest=createHash('sha256').update(root).digest('hex').slice(0,32);
   await new Promise((resolve,reject)=>lock.once('error',reject).listen('\0loefo-install-'+process.getuid()+'-'+digest,resolve));
   if(operation==='uninstall'&&!await stat(root))console.log('Loefo Desktop is already uninstalled.');
@@ -262,7 +277,7 @@ try{
     if(operation==='install')await mkdir(root,{recursive:true});
     await directory(root);
     const state=await readState();
-    if(operation==='install')await install(target,state);
+    if(operation==='install')await install(target,state,option==='--no-reporting');
     else await uninstall(state);
   }
 }catch(error){

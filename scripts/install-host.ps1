@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$NoReporting)
 $ErrorActionPreference = 'Stop'
 $pilotRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $pilotNode = (Get-Command node -ErrorAction Stop).Source
@@ -11,15 +11,17 @@ if ($pilotId -notmatch '^[a-p]{32}$') { throw 'Invalid extension ID.' }
 $pilotNativeDir = Join-Path $pilotRoot 'dist\native-host'
 New-Item -ItemType Directory -Path $pilotNativeDir -Force | Out-Null
 $pilotLauncher = Join-Path $pilotNativeDir 'host.cmd'
+$pilotStateFile = Join-Path $pilotNativeDir 'state.json'
+$pilotFresh = -not (Test-Path -LiteralPath $pilotStateFile)
 $pilotManifest = Join-Path $pilotNativeDir 'com.tabora.browser.json'
 foreach ($pilotBrowser in @('Google\Chrome','Microsoft\Edge','Chromium')) {
   $pilotRegistry = "HKCU:\Software\$pilotBrowser\NativeMessagingHosts\com.tabora.browser"
   if (Test-Path -LiteralPath $pilotRegistry) {
+    $pilotFresh = $false
     $pilotExisting = (Get-Item -LiteralPath $pilotRegistry).GetValue('')
     if ($pilotExisting -ne $pilotManifest) { throw 'Loefo Browser native host is registered from another checkout. Uninstall that registration before switching checkouts.' }
   }
 }
-$pilotStateFile = Join-Path $pilotNativeDir 'state.json'
 $pilotRequestedState = $null
 $pilotState = $env:LOEFO_STATE_DIR
 if (-not $pilotState) { $pilotState = $env:TABORA_STATE_DIR }
@@ -41,6 +43,9 @@ if ($pilotState) {
 New-Item -ItemType Directory -Path $pilotState -Force | Out-Null
 . (Join-Path $PSScriptRoot 'physical-directory.ps1')
 $pilotPhysicalState = Resolve-LoefoPhysicalDirectory $pilotState
+$pilotReporting = if ($NoReporting) { 'disable' } elseif ($pilotFresh) { 'fresh' } else { 'existing' }
+& $pilotNode (Join-Path $PSScriptRoot 'install-reporting.mjs') $pilotPhysicalState $pilotReporting
+if ($LASTEXITCODE -ne 0) { throw 'Loefo reporting setup failed.' }
 if (-not $pilotRequestedState) { $pilotRequestedState = [IO.Path]::GetFullPath($pilotState) }
 [IO.File]::WriteAllText($pilotStateFile, (@{version=1;stateDir=$pilotPhysicalState;requestedStateDir=$pilotRequestedState} | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
 $pilotCommand = '@echo off' + "`r`n" + 'setlocal DisableDelayedExpansion' + "`r`n" + 'chcp 65001 >nul' + "`r`n" + '"' + $pilotNode + '" "' + $pilotMain + '" %*' + "`r`n"

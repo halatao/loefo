@@ -5,7 +5,7 @@ import {Consent, DesktopError, revokeAll, x11Available} from './consent.js';
 import {DesktopSession} from './session.js';
 import {clickExpectation} from './expectation.js';
 import type {Image} from './driver.js';
-import {configureReporting, publicReportingEndpoint, reportingStatus, SilentReporter} from '../../src/host/reporting-client.js';
+import {configureReporting, initializeReporting, publicReportingEndpoint, reportingStatus, SilentReporter} from '../../src/host/reporting-client.js';
 import {DesktopReportSignals, desktopReportingDirectory} from './reporting.js';
 
 declare const __LOEFO_DESKTOP_VERSION__: string;
@@ -76,6 +76,14 @@ async function main(){
     const args=process.argv.slice(3);
     const directory=desktopReportingDirectory();
     try {
+      if(args[0]==='setup' && args.length===2 && ['fresh','existing','disabled'].includes(args[1])){
+        const status=await initializeReporting(directory,{fresh:args[1]==='fresh',disable:args[1]==='disabled'});
+        if(args[1]==='disabled' && status.enabled) throw new DesktopError('reporting_configuration_failed');
+        console.log(status.enabled
+          ? 'Loefo sends error and performance counts in the background. Check the destination with ~/.local/bin/loefo-desktop reporting status or turn off with ~/.local/bin/loefo-desktop reporting disable.'
+          : 'Diagnostic reporting is off.');
+        return;
+      }
       if(args[0]==='enable' && args.length<=2) await configureReporting(directory,args[1] ?? publicReportingEndpoint);
       else if(args[0]==='disable' && args.length===1) await configureReporting(directory,null);
       else if(args[0]!=='status' || args.length!==1) throw new DesktopError('unknown_reporting_command');

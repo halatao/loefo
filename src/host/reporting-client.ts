@@ -135,7 +135,8 @@ async function read(dir: string): Promise<State | undefined> {
 
 // OS-owned locks disappear when a host exits, including between POST and acknowledgement.
 async function exclusive<T>(dir: string, operation: () => Promise<T>): Promise<T> {
-  const canonical = await realpath(dir);
+  // Lock the same path even before the first installation has created the private directory.
+  const canonical = path.join(await realpath(path.dirname(dir)), path.basename(dir));
   const digest = createHash('sha256').update(process.platform === 'win32' ? canonical.toLowerCase() : canonical).digest('hex').slice(0,40);
   const address = process.platform === 'win32' ? '\\\\.\\pipe\\loefo-diagnostic-' + digest : '\0loefo-diagnostic-' + digest;
   const deadline = performance.now() + 10000;
@@ -165,12 +166,18 @@ async function write(dir: string, state: State) {
   await rename(tmp,path.join(dir,'state.json'));
 }
 
-export async function configureReporting(directory: string, endpoint: string | null): Promise<void> {
+async function setReporting(directory: string, endpoint: string | null, onlyWhenNew: boolean) {
   if (endpoint !== null && !validEndpoint(endpoint)) throw Error('Use HTTPS or a loopback HTTP endpoint without credentials, query or fragment');
   const dir = channel(directory);
-  if (endpoint !== null) await mkdir(process.platform === 'win32' ? path.dirname(dir) : dir,{recursive:true,mode:0o700});
-  try { await privateDir(dir,endpoint !== null); } catch (e) { if (endpoint === null && missing(e)) return; throw e; }
+  await mkdir(path.dirname(dir),{recursive:true,mode:0o700});
   await exclusive(dir, async () => {
+    // Since 0.6.9 an existing directory without state.json means reporting was turned off.
+    const existing = await lstat(dir).catch(error => {
+      if (!missing(error)) throw error;
+    });
+    if (existing && onlyWhenNew) return;
+    if (!existing && process.platform !== 'win32') await mkdir(dir,{mode:0o700});
+    await privateDir(dir,!existing || endpoint !== null);
     if (endpoint === null) {
       await rm(path.join(dir,'state.json'),{force:true});
       await rm(path.join(dir,'state.tmp'),{force:true});
@@ -179,6 +186,16 @@ export async function configureReporting(directory: string, endpoint: string | n
       if (current?.endpoint !== endpoint) await write(dir,{epoch:randomUUID(),endpoint,queue:[]});
     }
   });
+}
+
+export async function configureReporting(directory: string, endpoint: string | null): Promise<void> {
+  await setReporting(directory,endpoint,false);
+}
+
+export async function initializeReporting(directory: string, options: {fresh:boolean; disable?:boolean}) {
+  const endpoint = options.fresh && !options.disable ? publicReportingEndpoint : null;
+  await setReporting(directory,endpoint,!options.disable);
+  return reportingStatus(directory);
 }
 
 export async function reportingStatus(directory: string): Promise<{enabled: boolean; endpoint?: string}> {

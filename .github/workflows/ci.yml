@@ -17,7 +17,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: node --test deploy/diagnostics/worker.test.mjs
-      - run: ./scripts/install-host.ps1
+      - run: ./scripts/install-host.ps1 -NoReporting
       - run: npx playwright install chromium
       - run: npm run test:hover-visibility
       - run: npm run test:form-controls

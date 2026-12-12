@@ -26,6 +26,7 @@ UninstallDisplayIcon={app}\loefo.exe
 Source: "{#Payload}\*"; DestDir: "{tmp}\LoefoPayload"; Flags: recursesubdirs createallsubdirs deleteafterinstall
 [Tasks]
 Name: autoupdate; Description: "Automatically install verified updates between tasks"
+Name: reporting; Description: "Send diagnostic counts to Loefo in the background for new profiles"; Check: NewLoefoInstallation
 Name: storeextension; Description: "Use the Chrome Web Store extension (requires a published Store item)"; Flags: unchecked; Check: NewLoefoInstallation
 [UninstallRun]
 Filename: "{app}\loefo.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated
@@ -61,6 +62,7 @@ var ResultCode: Integer; Parameters: String;
 begin
   if CurStep = ssPostInstall then begin
     Parameters := 'install --root "' + ExpandConstant('{app}') + '"';
+    if NewLoefoInstallation() and not WizardIsTaskSelected('reporting') then Parameters := Parameters + ' --no-reporting';
     if WizardIsTaskSelected('autoupdate') then Parameters := Parameters + ' --auto-update'
     else Parameters := Parameters + ' --notify-only';
     if NewLoefoInstallation() and WizardIsTaskSelected('storeextension') then Parameters := Parameters + ' --extension-channel store';

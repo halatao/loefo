@@ -23,7 +23,8 @@ try {
   const version=await exec(path.join(root,'loefo.exe'),['version'],{env:environment,windowsHide:true,timeout:30000});assert.equal(JSON.parse(version.stdout).version,JSON.parse(await readFile(path.join(payload,'package.json'),'utf8')).version);
   const reporting = async action => JSON.parse((await exec(path.join(root,'loefo.exe'), ['reporting',action],
     {env:environment,windowsHide:true,timeout:30000})).stdout);
-  assert.deepEqual(await reporting('status'),{enabled:false});
+  assert.deepEqual(installed.reporting,{enabled:true});
+  assert.deepEqual(await reporting('status'),{enabled:true,endpoint:'https://loefo-diagnostics.ondrej-halata.workers.dev/v1/diagnostics'});
   const enabled = await reporting('enable');
   assert.deepEqual(enabled,{enabled:true,endpoint:'https://loefo-diagnostics.ondrej-halata.workers.dev/v1/diagnostics'});
   assert.deepEqual(await reporting('status'),enabled);
@@ -42,6 +43,7 @@ try {
   const file=path.join(installed.version,'release-trust.json');await writeFile(file,'{}');await assert.rejects(validatePayload(installed.version),/inventory/);
   await new Promise(resolve=>setTimeout(resolve,3500));
   await install(payload,root,{stateDir:state,registration(){}});await validatePayload(installed.version);
+  assert.deepEqual(await reporting('status'),{enabled:false},'repair preserves the opt-out');
   const identities=await extensionIdentities(installed.version);
   await assert.rejects(exec(path.join(root,'loefo.exe'),[`chrome-extension://${identities.store}/`],{env:environment,windowsHide:true,timeout:30000}),/Unrecognized extension origin/);
   await switchExtensionChannel(root,'store',{registration(){},isIdle:()=>true});

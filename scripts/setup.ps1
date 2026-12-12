@@ -5,7 +5,8 @@ param(
   [ValidatePattern('^[a-z0-9][a-z0-9-]{0,47}$')][string]$Profile = 'default',
   [string[]]$AllowOrigin = @(),
   [string[]]$FileRoot = @(),
-  [switch]$Headless
+  [switch]$Headless,
+  [switch]$NoReporting
 )
 $ErrorActionPreference = 'Stop'
 $loefoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -30,7 +31,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
   & $loefoNpm run build
   if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-  & (Join-Path $PSScriptRoot 'install-host.ps1')
+  & (Join-Path $PSScriptRoot 'install-host.ps1') -NoReporting:$NoReporting
   $loefoMain = Join-Path $loefoRoot 'dist\host\mcp.js'
   foreach ($loefoClient in @('codex','claude')) {
     if ($Client -eq 'none' -or ($Client -notin @('auto','both') -and $Client -ne $loefoClient)) { continue }

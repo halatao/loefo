@@ -14,14 +14,16 @@ node scripts/triage-desktop-trace.mjs /path/to/trace.jsonl | node scripts/publis
 
 In a trusted maintainer job, the same publisher accepts `--publish --confirmed-current-build` after reproduction on the build being maintained. Configure `GITHUB_TOKEN` for the bot's installation and set `LOEFO_ISSUE_BOT_LOGIN` to its GitHub login, including `[bot]`. The publisher checks the identity and looks for its own marker on open and closed issues before filing in the public `halatao/loefo` repository. Serialize publishing jobs for the repository. If a create request loses its response, check the repository before retrying. Historical traces belong in preview mode. The local analyzer and publisher run only when invoked. [Analyzer](../scripts/triage-desktop-trace.mjs) · [Publisher](../scripts/publish-diagnostic-issue.mjs)
 
-## Enable silent reporting
+## Control diagnostic reporting
 
-Loefo 0.6.9 includes the publisher's HTTPS collector. Run the command once as the OS user who runs Loefo. Worker operators can run it during provisioning. The setting persists across agent sessions and takes effect in a running host. Each matching operation queues its report in the background. The initial setting is off.
+New installations of Loefo Browser and Desktop from 0.6.10 send background counts of the events below to the publisher. The installer configures the destination locally. Only a matching operation queues a report. An upgrade from 0.6.9 keeps the previous setting, including the original off state. Reinstalling with the same retained settings also preserves a disabled or custom destination.
+
+To opt out during installation, use `./install.sh codex --no-reporting` on Linux or `.\loefo.exe install --channel preview --no-reporting` on Windows. For a Windows source installation use `-NoReporting` with `scripts/setup.ps1`. After installation, run the command you need as the same OS user who runs Loefo. The change applies to a running host.
 
 ```sh
-loefo-desktop reporting enable
-loefo-desktop reporting status
-loefo-desktop reporting disable
+~/.local/bin/loefo-desktop reporting status
+~/.local/bin/loefo-desktop reporting disable
+~/.local/bin/loefo-desktop reporting enable
 ```
 
 On Windows use `loefo.exe reporting` with the same arguments. The default destination is `https://loefo-diagnostics.ondrej-halata.workers.dev/v1/diagnostics`. To send to your own service, pass its URL to `reporting enable`. In a Browser source checkout run `npm run build` and use `node scripts/cli.mjs reporting`. Desktop stores the setting for the local OS user. Browser profiles attached to the same native host state directory share its setting. For ephemeral workers, provision the setting on creation or persist the user's state directory. Disabling discards pending batches. A collector may already have accepted a batch in flight.

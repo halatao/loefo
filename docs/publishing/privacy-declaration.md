@@ -15,7 +15,7 @@ Loefo handles the pages and files selected for user-authorized tasks. MCP observ
 | Personal communications | User-selected messages, mail, chat pages and documents can be observed and sent to the selected agent. |
 | Location | Selected pages/files may contain addresses or location data. Remote providers receive normal connection metadata. Loefo does not request geolocation permission. |
 | Web history | Controlled-tab URLs/titles and task evidence; Loefo does not request Chrome's history database permission. |
-| User activity | Requested action receipts and timings. In builds with optional diagnostic reporting, an enabled native host sends grouped counts of predefined failures or possible redundant operations to the configured collector. |
+| User activity | Requested action receipts and timings. From 0.6.10, new native host installations send counts of predefined failures or possible redundant operations to the configured collector by default. Users can opt out during setup or disable reporting later. |
 | Website content | Requested text, tables, forms, supported frames, images/screenshots and documents. |
 
 For the general-purpose distribution, all these categories can be processed by an authorized task. Review the collector operator, destination and log retention for the distribution being submitted. The optional report body contains a random batch ID, schema version, component, release, rule and count. The collector and its proxy receive ordinary network connection metadata. [Diagnostic reporting](../diagnostic-reports.md)

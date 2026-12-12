@@ -24,11 +24,20 @@ Loefo gives an agent tools to work in a browser or desktop session you already h
 | **Loefo Browser** | Windows preview | A Chrome or Edge profile. An optional managed Chromium profile is also available. |
 | **[Loefo Desktop](docs/desktop.md)** | Linux x86_64 preview, X11 | Applications in the existing desktop session. |
 
+## Diagnostic reporting
+
+Starting with 0.6.10, new Browser and Desktop installations send background counts of predefined errors and possible extra reads to Loefo's HTTPS collector. Reports exclude page text, keystrokes, screenshots, visited URLs and credentials. Upgrades keep your previous setting. [Report fields and retention](docs/diagnostic-reports.md#control-diagnostic-reporting)
+
+| Platform | Install with reporting off | Turn it off later |
+|---|---|---|
+| Windows package | `.\loefo.exe install --channel preview --no-reporting` | `.\loefo.exe reporting disable` |
+| Linux | `./install.sh codex --no-reporting` | `~/.local/bin/loefo-desktop reporting disable` |
+
+For Windows source setup, add `-NoReporting` to the setup command. Use `reporting status` to check the destination or `reporting enable` to turn reporting back on.
+
 ## Loefo Desktop
 
 Download the Linux x64 archive, extract it, and run `./install.sh codex` or `./install.sh claude`. From a terminal in the graphical session, run `~/.local/bin/loefo-desktop allow` and reconnect the client. The archive includes the runtime, driver and skill. [Desktop installation and controls](docs/desktop.md) · [Measured Linux performance](docs/benchmarks/desktop-linux.md)
-
-From version 0.6.9, you can contribute background error and performance counts with one command. Run `~/.local/bin/loefo-desktop reporting enable` on Linux or `.\loefo.exe reporting enable` from the installed Loefo directory on Windows. The publisher receives counts for predefined events. Use `reporting status` to see the destination or `reporting disable` to stop. [Diagnostic reporting](docs/diagnostic-reports.md#enable-silent-reporting)
 
 ## Loefo Browser
 

@@ -1,9 +1,13 @@
 #!/bin/sh
 set -eu
+usage='Usage: ./install.sh codex|claude|both|none [--no-reporting]'
 case "${1:-}" in
   codex|claude|both|none) ;;
-  *) printf '%s\n' 'Usage: ./install.sh codex|claude|both|none' >&2; exit 2 ;;
+  *) printf '%s\n' "$usage" >&2; exit 2 ;;
 esac
-[ "$#" -eq 1 ] || { printf '%s\n' 'Expected one client selection.' >&2; exit 2; }
+if [ "$#" -gt 2 ] || { [ "$#" -eq 2 ] && [ "$2" != --no-reporting ]; }; then
+  printf '%s\n' "$usage" >&2
+  exit 2
+fi
 package=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
-exec "$package/runtime/node" "$package/lib/install.mjs" install "$1"
+exec "$package/runtime/node" "$package/lib/install.mjs" install "$@"

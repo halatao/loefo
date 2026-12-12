@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { once } from 'node:events';
-import { mkdtemp, rm, readdir, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { configureReporting, reportingStatus, SilentReporter } from '../src/host/reporting-client.js';
+import { configureReporting, initializeReporting, publicReportingEndpoint, reportingStatus, SilentReporter } from '../src/host/reporting-client.js';
 
 async function fixture(t: TestContext, receive: (body: Record<string,unknown>, res: ServerResponse, req: IncomingMessage) => void) {
   const directory = await mkdtemp(path.join(os.tmpdir(),'loefo-report-'));
@@ -45,7 +45,45 @@ async function until(check: () => boolean) {
   }
 }
 
-test('default is offline; enabling starts an independent epoch; only fixed wire fields leave the process',async t => {
+test('a fresh install sets the publisher endpoint once, while an explicit opt-out survives reinstall',async t => {
+  const {directory} = await fixture(t,()=>assert.fail('installation must not send a report'));
+  const enabled = {enabled:true,endpoint:publicReportingEndpoint};
+  assert.deepEqual(await initializeReporting(directory,{fresh:true}),enabled);
+  const file = path.join(directory,'diagnostic-reporting','state.json');
+  const original = await readFile(file,'utf8');
+  assert.deepEqual(await initializeReporting(directory,{fresh:false}),enabled);
+  assert.equal(await readFile(file,'utf8'),original);
+  assert.deepEqual(await initializeReporting(directory,{fresh:false,disable:true}),{enabled:false});
+  assert.deepEqual(await initializeReporting(directory,{fresh:true}),{enabled:false});
+  await configureReporting(directory,publicReportingEndpoint);
+  assert.deepEqual(await reportingStatus(directory),enabled);
+});
+
+test('upgrading an unconfigured host, opting out at setup and disabling before install all stay off',async t => {
+  const {directory} = await fixture(t,()=>assert.fail('unexpected delivery'));
+  const upgrade = path.join(directory,'legacy');
+  const optOut = path.join(directory,'opt-out');
+  const disabled = path.join(directory,'disabled');
+  assert.deepEqual(await initializeReporting(upgrade,{fresh:false}),{enabled:false});
+  assert.deepEqual(await initializeReporting(optOut,{fresh:true,disable:true}),{enabled:false});
+  await configureReporting(disabled,null);
+  for (const dir of [upgrade,optOut,disabled]) {
+    assert.deepEqual(await initializeReporting(dir,{fresh:true}),{enabled:false});
+  }
+});
+
+test('installers preserve a custom destination and cannot race an explicit disable',async t => {
+  const {directory,endpoint} = await fixture(t,()=>assert.fail('unexpected delivery'));
+  await configureReporting(directory,endpoint);
+  for (const fresh of [false,true]) {
+    assert.deepEqual(await initializeReporting(directory,{fresh}),{enabled:true,endpoint});
+  }
+  const other = path.join(directory,'concurrent');
+  await Promise.all([initializeReporting(other,{fresh:true}),configureReporting(other,null)]);
+  assert.deepEqual(await reportingStatus(other),{enabled:false});
+});
+
+test('uninstalled clients stay offline and only fixed wire fields leave an enabled host',async t => {
   const received: Record<string,unknown>[] = [];
   const f = await fixture(t,(b,res,req) => {
     assert.equal(req.method,'POST');

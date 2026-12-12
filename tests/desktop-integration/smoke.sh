@@ -43,7 +43,7 @@ for i in {1..100}; do
   [[ $(wmctrl -l | grep -c 'Loefo QA') == 2 ]] && break
   sleep .1
 done
-if ! node "$root/smoke.mjs" "$cli" "$temp"; then
+if ! node "$root/smoke.mjs" "$cli" "$temp" "${installers[0]}"; then
   wmctrl -lp >&2 || true
   xprop -root _NET_ACTIVE_WINDOW >&2 || true
   cat "$temp/openbox.log" "$temp/editor.log" "$temp/visual.log" >&2
@@ -53,3 +53,6 @@ if ! node "$root/smoke.mjs" "$cli" "$temp"; then
 fi
 "$cli" uninstall
 [[ -s "$temp/document.txt" && ! -e "$cli" ]]
+bash "${installers[0]}" none
+[[ $("$cli" reporting status) == '{"enabled":false}' ]]
+"$cli" uninstall

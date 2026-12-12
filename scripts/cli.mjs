@@ -15,6 +15,7 @@ if(!['native','mcp','browser','worker','reporting'].includes(command))while(args
     const policy={'--auto-update':'idle-auto','--notify-only':'notify','--no-updates':'off'}[name];
     if(options.policy&&options.policy!==policy)throw new Error('conflicting_update_policy');options.policy=policy;
   }
+  else if(command==='install'&&name==='--no-reporting')options.noReporting=true;
   else if(name==='--require-profile')options.requireProfile=true;
   else if(['--root','--state-dir','--migrate-from','--channel','--extension-channel'].includes(name)){const value=args.shift();if(!value||value.startsWith('--'))throw new Error('missing_cli_argument');options[{'--root':'root','--state-dir':'stateDir','--migrate-from':'migrateFrom','--channel':'channel','--extension-channel':'extensionChannel'}[name]]=value;}
   else if(command==='update'&&!options.operation)options.operation=name;
@@ -43,7 +44,9 @@ try {
   else if(command==='install') {
     const result=await install(payload,options.root,options);
     const identities=await extensionIdentities(result.version);
-    console.log(JSON.stringify({installed:!result.status,status:result.status,updateId:result.updateId,root:result.root,extensionId:identities[result.config.installKind],extensionChannel:result.config.installKind,extensionDirectory:result.config.installKind==='unpacked'?path.join(result.root,'extension-unpacked'):undefined,nextStep:result.status?'Use update status to verify completion; reconnect MCP when requested.':result.config.installKind==='store'?'Install the matching published Store extension, complete browser consent and reconnect MCP.':'Load unpacked once in the intended Chrome profile; reconnect your MCP client.'}));
+    const reporting={...result.reporting,notice:'Check with loefo.exe reporting status or turn off with loefo.exe reporting disable.'};
+    if(reporting.enabled)reporting.notice='Loefo sends diagnostic counts in the background. '+reporting.notice;
+    console.log(JSON.stringify({installed:!result.status,reporting,status:result.status,updateId:result.updateId,root:result.root,extensionId:identities[result.config.installKind],extensionChannel:result.config.installKind,extensionDirectory:result.config.installKind==='unpacked'?path.join(result.root,'extension-unpacked'):undefined,nextStep:result.status?'Use update status to verify completion; reconnect MCP when requested.':result.config.installKind==='store'?'Install the matching published Store extension, complete browser consent and reconnect MCP.':'Load unpacked once in the intended Chrome profile; reconnect your MCP client.'}));
   } else if(['doctor','repair','uninstall','uninstall-check','update','mcp-config','extension-channel'].includes(command)) {
     const root=options.root??process.env.LOEFO_INSTALL_ROOT??process.env.TABORA_INSTALL_ROOT;if(!root)throw new Error('installed_root_required');
     const installed=await installation(root);process.env.LOEFO_INSTALL_ROOT=process.env.TABORA_INSTALL_ROOT=installed.root;process.env.LOEFO_STATE_DIR=process.env.TABORA_STATE_DIR=installed.config.stateDir;
@@ -61,6 +64,6 @@ try {
       const {updateCli}=await import(pathToFileURL(path.join(payload,'dist/host/update-worker.js')).href);console.log(JSON.stringify(await updateCli(options.operation??'check',options.updateId,options.ticket)));
     }
   } else if(command==='version') {console.log(await (await import('node:fs/promises')).readFile(path.join(payload,'dist/build-info.json'),'utf8'))}
-  else if(command==='help')console.log('Loefo: install [--root PATH] [--state-dir PATH] [--auto-update|--notify-only|--no-updates] [--channel stable|preview] [--extension-channel unpacked|store] [--migrate-from CHECKOUT] | extension-channel store|unpacked [--root PATH] | mcp | mcp-config | doctor [--require-profile] | repair | uninstall | reporting enable [URL]|disable|status | browser install|start|stop|status ... | update check|prepare|apply|status|recover [UPDATE_ID] [TICKET]');
+  else if(command==='help')console.log('Loefo: install [--root PATH] [--state-dir PATH] [--no-reporting] [--auto-update|--notify-only|--no-updates] [--channel stable|preview] [--extension-channel unpacked|store] [--migrate-from CHECKOUT] | extension-channel store|unpacked [--root PATH] | mcp | mcp-config | doctor [--require-profile] | repair | uninstall | reporting enable [URL]|disable|status | browser install|start|stop|status ... | update check|prepare|apply|status|recover [UPDATE_ID] [TICKET]');
   else throw new Error('unknown_cli_command');
 } catch(error) {console.error(/^\w+(?::[^\r\n]*)?$/.test(error.message)?error.message:'loefo_command_failed');process.exitCode=1;}

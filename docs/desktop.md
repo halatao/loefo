@@ -4,8 +4,10 @@ Loefo Desktop connects Codex or Claude Code to applications in your existing Lin
 
 ## Install
 
+New installations send [diagnostic counts](diagnostic-reports.md#control-diagnostic-reporting) to Loefo in the background. To install with reporting off, add `--no-reporting` after `codex` in the command below. Upgrades keep your previous setting.
+
 1. Open a terminal in the graphical session you want to share. Check the session with `echo "$XDG_SESSION_TYPE $DISPLAY"`. This release supports X11. Install your distribution's accessibility service and X11 tools if they are missing. On Ubuntu 24.04 these include `at-spi2-core`, `libatk-adaptor`, `wmctrl`, `x11-utils` (for `xprop`), and `xdotool`. A window manager exposing EWMH window information and a working user D-Bus session are required.
-2. Download `loefo-desktop-0.6.9-linux-x64.tar.gz`, `SHA256SUMS-linux` and `SHA256SUMS-linux.sig` into one directory. The checksum list is signed with the project's Ed25519 release key. [Download the preview](https://github.com/halatao/loefo/releases/tag/preview-v0.6.9) · [Release public key](../release-trust.json)
+2. Download `loefo-desktop-0.6.10-linux-x64.tar.gz`, `SHA256SUMS-linux` and `SHA256SUMS-linux.sig` into one directory. The checksum list is signed with the project's Ed25519 release key. [Download the preview](https://github.com/halatao/loefo/releases/tag/preview-v0.6.10) · [Release public key](../release-trust.json)
 3. Verify the archive and install it for the client you use. This example uses the project's public key with OpenSSL 3.
 
 ```sh
@@ -17,8 +19,8 @@ PEM
 openssl pkeyutl -verify -pubin -inkey loefo-release.pub -rawin \
   -in SHA256SUMS-linux -sigfile SHA256SUMS-linux.sig &&
 sha256sum --check SHA256SUMS-linux &&
-tar -xzf loefo-desktop-0.6.9-linux-x64.tar.gz &&
-./loefo-desktop-0.6.9-linux-x64/install.sh codex
+tar -xzf loefo-desktop-0.6.10-linux-x64.tar.gz &&
+./loefo-desktop-0.6.10-linux-x64/install.sh codex
 ```
 
 Choose `claude`, `both` or `none` in place of `codex` as needed. The selected client CLI must be installed. The installer places a launcher at `~/.local/bin/loefo-desktop` and the selected client discovers the `loefo-desktop` skill. For a manually configured MCP client, choose stdio, set the command to the **absolute path** of that launcher and supply the single argument `mcp`. Restart the client from the same graphical session. For Codex, the installer registers the X11 and D-Bus environment variable names for forwarding at launch. Claude Code inherits them from its terminal.
@@ -44,7 +46,7 @@ The agent can pause its own access with `desktop_handoff`. Finish the private st
 
 ## Input receipts and click expectations
 
-To send diagnostic counts silently from a worker, run `loefo-desktop reporting enable` once as the worker's OS user. Use `loefo-desktop reporting disable` to stop delivery. [Diagnostic reports and collector setup](diagnostic-reports.md)
+New installations send counts of predefined errors and possible extra reads by default. Run `~/.local/bin/loefo-desktop reporting disable` to stop delivery and discard queued reports. [Diagnostic reports and collector setup](diagnostic-reports.md)
 
 Typing, keys, clicks and sequences return `completedSteps`, the number of input calls acknowledged by the driver. If the driver may have received a step without acknowledging it, `uncertainStep` identifies that step, starting at one. `postObservation` records whether the follow-up read succeeded (`observed`), failed (`unavailable`), or never started (`not_attempted`). A complete dispatch can open a different window. Inspect that window with a fresh observation and resume from the receipt. An acknowledgment establishes dispatch. Saving a document requires checking the actual file separately.
 

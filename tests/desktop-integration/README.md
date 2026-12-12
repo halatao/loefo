@@ -6,7 +6,7 @@ Run this test from the repository root as a dedicated, unprivileged Linux test u
 sudo apt-get install xvfb xauth openbox dbus-x11 at-spi2-core libglib2.0-bin \
   gsettings-desktop-schemas dconf-service wmctrl xdotool x11-utils gir1.2-gtk-3.0 \
   python3-gi python3-gi-cairo
-bash tests/desktop-integration/smoke.sh release/loefo-desktop-0.6.9-linux-x64.tar.gz
+bash tests/desktop-integration/smoke.sh release/loefo-desktop-0.6.10-linux-x64.tar.gz
 ```
 
 The test writes a Czech sentence through AT-SPI and checks the saved UTF-8 bytes. It also checks a PNG larger than 256 KiB, a coordinate click on a resized crop, stale observation rejection, permission handoff, revocation and uninstall. Both fixtures are local. Running the test requires no browser, MCP client account or model provider.
