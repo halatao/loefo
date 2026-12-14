@@ -1,7 +1,7 @@
 import type {ObservationV2,TargetV2} from '../capabilities.js';
 import {ancestor,accessibleName,content,role,composedElements,PAGE_SCAN_LIMIT,controlLabel,visible} from './semantic.js';
 import type {RecordCollection} from '../record-collection.js';
-import {ownedCombobox} from './widgets.js';
+import {ownedCombobox,ownedTerminal,terminalHelperOwner} from './widgets.js';
 export type RegistryEntry={el:Element;fingerprint:string;target:TargetV2};
 export class Registry{
   readonly token=crypto.randomUUID();
@@ -51,15 +51,16 @@ export class Registry{
   validateOptions(id:string,indices:number[]){const el=this.resolve(id).el;if(!(el instanceof HTMLSelectElement))throw new Error('wrong_target_kind');for(const index of indices){const option=el.options[index];if(!option||this.options.get(id)?.get(index)!==JSON.stringify([option.text,option.value,option.disabled]))throw new Error('unobserved_option');}}
   fingerprint(el:Element):string{
     const record=ancestor(el,'[data-id],[data-key],[aria-rowindex]');
-    const widget=ownedCombobox(el),label=controlLabel(el),form=el instanceof HTMLInputElement||el instanceof HTMLSelectElement||el instanceof HTMLTextAreaElement||el instanceof HTMLButtonElement?el.form:null;
-    return JSON.stringify([el.tagName,role(el),accessibleName(el),el.getAttribute('href'),el.getAttribute('type'),el.getAttribute('autocomplete'),!!ancestor(el,'[data-private],[data-sensitive]'),el.getAttribute('data-id'),el.getAttribute('data-key'),el.getAttribute('aria-rowindex'),ancestor(el,'[data-id],[data-key],[aria-rowindex]')?.getAttribute('data-id'),
+    const widget=ownedCombobox(el),terminal=ownedTerminal(el),label=controlLabel(el),form=el instanceof HTMLInputElement||el instanceof HTMLSelectElement||el instanceof HTMLTextAreaElement||el instanceof HTMLButtonElement?el.form:null;
+    return JSON.stringify([el.tagName,role(el),accessibleName(terminal?.input??el),el.getAttribute('href'),el.getAttribute('type'),el.getAttribute('autocomplete'),!!ancestor(el,'[data-private],[data-sensitive]'),el.getAttribute('data-id'),el.getAttribute('data-key'),el.getAttribute('aria-rowindex'),ancestor(el,'[data-id],[data-key],[aria-rowindex]')?.getAttribute('data-id'),
       widget?[this.reference(widget),accessibleName(widget),widget.getAttribute('aria-controls'),widget.disabled,widget.getAttribute('aria-disabled')]:undefined,label?this.reference(label):undefined,form?this.reference(form):undefined,
+      terminal?[this.reference(terminal.input),this.reference(terminal.screen)]:undefined,
       record?[record.getAttribute('data-id'),record.getAttribute('data-key'),record.getAttribute('aria-rowindex'),content(record,4000)]:undefined,
       el.matches('[role="row"],tr,[role="option"],[role="treeitem"]')?content(el,4000):undefined]);
   }
   resolve(id:string,write=false):RegistryEntry{
     const entry=this.entries.get(id);if(!entry||!entry.el.isConnected)throw new Error('stale_reference');
-    if(write&&entry.fingerprint!==this.fingerprint(entry.el))throw new Error('stale_reference');
+    if(write&&(terminalHelperOwner(entry.el)||entry.fingerprint!==this.fingerprint(entry.el)))throw new Error('stale_reference');
     return entry;
   }
   prune(){const retained=new Set([...this.snapshots.values()].flatMap(snapshot=>snapshot.targets.map(target=>target.id)));for(const [id,entry] of this.entries)if(!entry.el.isConnected||this.entries.size>10000&&!retained.has(id)){this.entries.delete(id);this.options.delete(id);this.collections.delete(id);}}

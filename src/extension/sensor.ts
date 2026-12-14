@@ -1,4 +1,4 @@
-import {actionSchema,outcomePredicate,observationDiff,type ObservationV2,type TargetV2} from '../capabilities.js';
+import {actionSchema,outcomePredicate,observationDiff,terminalActionError,type ObservationV2,type TargetV2} from '../capabilities.js';
 import {Registry} from './registry.js';
 import {accessibleName,ancestor,composedElements,content,description,role,section,shadowRoot,visible,controlLabel,PAGE_SCAN_LIMIT,scrollContainer} from './semantic.js';
 import {reader,type ReadInput} from './reader.js';
@@ -7,13 +7,13 @@ import {exposedPoint,waitExposedPoint,ready,ExposureError} from './actionability
 import {renderFrames} from './render-frames.js';
 import {siteArguments,validateSiteSchema} from '../site-schema.js';
 import {editorRange,editorText} from './editor.js';
-import {ownedCombobox} from './widgets.js';
+import {ownedCombobox,ownedTerminal,terminalHelperOwner,type TerminalWidget} from './widgets.js';
 import {passwordFields,fillPasswordFields,type PasswordFields} from './password-fields.js';
 import {clippedRedactions,type CaptureRect} from './capture-redaction.js';
 
 type SensorInput={passwordFields?:PasswordFields;passwordSecrets?:{password:string;currentPassword?:string};credential?:{username:string;password:string};op:'password_validate'|'password_fill'|'credential'|'observe'|'read'|'action'|'point'|'cancel'|'native_prepare'|'native_validate'|'native_finish'|'frame_arm'|'frame_send'|'frame_geometry'|'verify'|'capture_mask'|'capture_clear'|'capture_validate'|'download_target'|'site_discover'|'site_call';origin:string;sessionId:string;documentToken?:string;allowedOrigins?:string[];snapshotId?:string;cursor?:number;limit?:number;baseSnapshotId?:string;read?:ReadInput;action?:unknown;targetId?:string;leaseId?:string;nonce?:string;expect?:unknown;redactTargets?:string[];toolRef?:string;arguments?:unknown;release?:boolean;fresh?:boolean;visual?:{point:{x:number;y:number};rect:string}};
 type EditorLease={value:string;expected:string;range:Range};
-type World=typeof globalThis&{__taboraSiteAbort?:AbortController;__taboraFrameListener?:(event:MessageEvent)=>void;__taboraSensor?:{sessionId:string;registry:Registry;native?:{id:string;action:ReturnType<typeof actionSchema.parse>;expires:number;point:{x:number;y:number};identity:string;focus?:Element;editor?:EditorLease}};__taboraOperation?:(input:SensorInput)=>Promise<unknown>};
+type World=typeof globalThis&{__taboraSiteAbort?:AbortController;__taboraFrameListener?:(event:MessageEvent)=>void;__taboraSensor?:{sessionId:string;registry:Registry;native?:{id:string;action:ReturnType<typeof actionSchema.parse>;expires:number;point:{x:number;y:number};identity:string;focus?:Element;editor?:EditorLease;terminal?:TerminalWidget}};__taboraOperation?:(input:SensorInput)=>Promise<unknown>};
 const world=globalThis as World;
 // Re-injection begins a new sensor generation, including after extension/host reload.
 world.__taboraSiteAbort?.abort();world.__taboraSiteAbort=undefined;world.__taboraSensor?.registry.close();world.__taboraSensor=undefined;
@@ -39,6 +39,15 @@ async function credentialFill(input:SensorInput,registry:Registry){
 }
 async function bounded<T>(promise:Promise<T>,ms:number,code:string){let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([promise,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error(code)),ms);})]);}finally{clearTimeout(timer);}}
 function activeElement(){let active=document.activeElement;for(let depth=0;active instanceof HTMLElement&&depth<32;depth++){const inner=shadowRoot(active)?.activeElement;if(!inner)break;active=inner;}return active;}
+function readyTerminal(root:Element,{input,screen}:TerminalWidget){
+  const current=ownedTerminal(root);
+  if(current?.input!==input||current.screen!==screen)throw new Error('stale_reference');
+  ready(root,true);
+  if(root.querySelector(':scope > .xterm-accessibility'))throw new Error('unsupported_terminal_mode');
+  if(input.matches(':disabled')||input.getAttribute('aria-disabled')==='true')throw new Error('target_not_ready');
+  if(input.readOnly||input.getAttribute('aria-readonly')==='true')throw new Error('field_readonly');
+  return screen;
+}
 function clearMasks(){clearTimeout(maskExpiry);maskExpiry=undefined;masks.forEach(mask=>mask.remove());masks=[];captureGuard=undefined;}
 const rectangle=(el:Element)=>{const r=el.getBoundingClientRect();return {x:r.left,y:r.top,width:r.width,height:r.height};};
 const captureViewport=()=>JSON.stringify([scrollX,scrollY,innerWidth,innerHeight]);
@@ -52,6 +61,13 @@ world.__taboraFrameListener=event=>{
 };addEventListener('message',world.__taboraFrameListener);
 
 function describe(el:Element):Omit<TargetV2,'id'>{
+  const terminalInput=ownedTerminal(el)?.input;
+  if(terminalInput)return {
+    kind:'textbox',role:'textbox',name:accessibleName(terminalInput),section:section(el),visible:true,
+    disabled:terminalInput.matches(':disabled')||terminalInput.getAttribute('aria-disabled')==='true'||el.getAttribute('aria-disabled')==='true',
+    readonly:terminalInput.readOnly||terminalInput.getAttribute('aria-readonly')==='true'||el.getAttribute('aria-readonly')==='true',
+    inputType:'terminal',interactionSurface:'terminal',
+  };
   const widget=ownedCombobox(el);if(widget){const target=describe(widget);return {...target,kind:'combobox',role:'combobox',visible:true,inputType:undefined,value:undefined,clickable:true};}
   const purpose=el.getAttribute('autocomplete')?.trim().split(/\s+/).at(-1);
   const inputPurpose=['username','current-password','new-password','one-time-code'].includes(purpose??'')?purpose as TargetV2['inputPurpose']:undefined;
@@ -155,10 +171,16 @@ world.__taboraOperation=async(input:SensorInput)=>{
     }
     if(input.op==='native_validate'||input.op==='native_finish'){
       const lease=state.native;if(!lease||lease.id!==input.leaseId||lease.expires<Date.now())throw new Error('decision_expired');
-      const el=registry.resolve(lease.action.targetId,!input.release&&input.op!=='native_finish').el;if(writeIdentity(el)!==lease.identity)throw new Error('stale_reference');if(input.release)return {ok:true};ready(el);
+      const el=registry.resolve(lease.action.targetId,!input.release&&input.op!=='native_finish').el;if(writeIdentity(el)!==lease.identity)throw new Error('stale_reference');if(input.release)return {ok:true};
+      const surface=lease.terminal?readyTerminal(el,lease.terminal):el;
+      if(!lease.terminal)ready(el);
       if(lease.focus&&activeElement()!==lease.focus)throw new Error('focus_lost');
       if(ancestor(el,'[data-private],[data-sensitive]')||el.matches('input[type="password"]')||['current-password','new-password','one-time-code'].includes(el.getAttribute('autocomplete')?.trim().split(/\s+/).at(-1)??''))throw new Error('sensitive_or_unsupported_field');
-      if(input.op==='native_finish'){state.native=undefined;return {ok:true,checked:el instanceof HTMLInputElement?el.checked:el.getAttribute('aria-checked')==='true',value:lease.editor&&el instanceof HTMLElement?editorText(el):el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement?el.value:undefined};}
+      if(input.op==='native_finish'){
+        state.native=undefined;
+        if(lease.terminal)return {ok:true,stream:true};
+        return {ok:true,checked:el instanceof HTMLInputElement?el.checked:el.getAttribute('aria-checked')==='true',value:lease.editor&&el instanceof HTMLElement?editorText(el):el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement?el.value:undefined};
+      }
       if(lease.editor){
         if(el.getAttribute('aria-readonly')==='true')throw new Error('field_readonly');
         if(!(el instanceof HTMLElement)||!el.isContentEditable||editorText(el)!==lease.editor.value)throw new Error('stale_reference');
@@ -166,7 +188,7 @@ world.__taboraOperation=async(input:SensorInput)=>{
         if(!range||range.startContainer!==expected.startContainer||range.startOffset!==expected.startOffset||range.endContainer!==expected.endContainer||range.endOffset!==expected.endOffset)throw new Error('selection_changed');
       }
       if(el instanceof HTMLInputElement&&el.type==='password')throw new Error('sensitive_or_unsupported_field');
-      const point=exposedPoint(el,lease.action.type==='image_click'?lease.point:undefined);if(Math.abs(point.x-lease.point.x)>2||Math.abs(point.y-lease.point.y)>2)throw new ExposureError('target_moved',{blockers:[],cause:'geometry_unstable',geometryStage:'input_validation',geometry:geometry(el),pointDelta:{...point,previousX:lease.point.x,previousY:lease.point.y},nextStep:'observe'});
+      const point=exposedPoint(surface,lease.action.type==='image_click'?lease.point:undefined);if(Math.abs(point.x-lease.point.x)>2||Math.abs(point.y-lease.point.y)>2)throw new ExposureError('target_moved',{blockers:[],cause:'geometry_unstable',geometryStage:'input_validation',geometry:geometry(surface),pointDelta:{...point,previousX:lease.point.x,previousY:lease.point.y},nextStep:'observe'});
       return {ok:true};
     }
     if(input.op==='observe'){
@@ -174,7 +196,7 @@ world.__taboraOperation=async(input:SensorInput)=>{
       const roots=new Map<ShadowRoot,number>();
       for(const el of scan.elements){const root=shadowRoot(el);if(root)roots.set(root,roots.size+1);}
       const rootPath=(el:Element)=>{const path:number[]=[];let root=el.getRootNode();for(let depth=0;root instanceof ShadowRoot&&depth<32;depth++){const ordinal=roots.get(root);if(ordinal===undefined)break;path.unshift(ordinal);root=root.host.getRootNode();}return path;};
-      const candidates=scan.elements.filter(el=>(el.matches(selector)||el.matches('p')&&rootPath(el).length||ownedCombobox(el)||el.scrollHeight>el.clientHeight&&/auto|scroll/.test(getComputedStyle(el).overflowY))&&(!['SCRIPT','STYLE','NOSCRIPT'].includes(el.tagName)));
+      const candidates=scan.elements.filter(el=>!terminalHelperOwner(el)&&(el.matches(selector)||el.matches('p')&&rootPath(el).length||ownedCombobox(el)||ownedTerminal(el)||el.scrollHeight>el.clientHeight&&/auto|scroll/.test(getComputedStyle(el).overflowY))&&(!['SCRIPT','STYLE','NOSCRIPT'].includes(el.tagName)));
       // Dialog controls must be discoverable before a long background page.
       const dialogs=new Set(scan.elements.filter(el=>el.matches('dialog,[role="dialog"]')&&visible(el)));
       const priority=new Map(candidates.map(el=>{const dialog=ancestor(el,'dialog,[role="dialog"]');return [el,el===document.body?0:dialog&&dialogs.has(dialog)?1:2];}));
@@ -212,14 +234,26 @@ world.__taboraOperation=async(input:SensorInput)=>{
     const baseline=input.snapshotId?registry.snapshots.get(input.snapshotId):undefined;
     if(!baseline)throw new Error('stale_snapshot');
     const targetId=input.op==='point'?input.targetId!:actionSchema.parse(input.action).targetId;
-    if(!baseline.targets.some(t=>t.id===targetId))throw new Error('unobserved_target');
+    const observed=baseline.targets.find(t=>t.id===targetId);
+    if(!observed)throw new Error('unobserved_target');
     if(input.op==='point'){const entry=registry.resolve(targetId,true);ready(entry.el);return {ok:true,point:exposedPoint(entry.el),epoch:registry.epoch,token:registry.token};}
     const action=actionSchema.parse(input.action);
-    if(action.type==='drag'&&!baseline.targets.some(t=>t.id===action.destinationId))throw new Error('unobserved_target');
+    const terminalTarget=observed.interactionSurface==='terminal';
+    if(terminalTarget){
+      const problem=terminalActionError(action);
+      if(problem||input.op!=='native_prepare')throw new Error(problem??'unsupported_terminal_action');
+    }
+    if(action.type==='drag'){
+      const destination=baseline.targets.find(t=>t.id===action.destinationId);
+      if(!destination)throw new Error('unobserved_target');
+      if(destination.interactionSurface==='terminal')throw new Error('unsupported_terminal_action');
+    }
     // Consume before dispatch. The caller must observe a new snapshot before another write.
     registry.snapshots.delete(baseline.snapshotId);
     if(input.op==='native_prepare'){
       const el=registry.resolve(action.targetId,true).el;
+      const terminal=terminalTarget?ownedTerminal(el):undefined;
+      if(terminalTarget&&!terminal)throw new Error('stale_reference');
       if(action.type==='key'&&['Enter','Space','Backspace','Delete'].includes(action.key)&&el.getAttribute('aria-readonly')==='true')throw new Error('field_readonly');
       if((['click','check'].includes(action.type)||action.type==='key'&&['Space','Enter'].includes(action.key))&&el.matches('input[type="checkbox"],input[type="radio"],[role="checkbox"],[role="radio"],[role="switch"]')&&el.getAttribute('aria-readonly')==='true')throw new Error('field_readonly');
       if(el instanceof HTMLInputElement&&['password','file'].includes(el.type)||ancestor(el,'[data-private],[data-sensitive]')||['current-password','new-password','one-time-code'].includes(el.getAttribute('autocomplete')?.trim().split(/\s+/).at(-1)??''))throw new Error('sensitive_or_unsupported_field');
@@ -231,9 +265,9 @@ world.__taboraOperation=async(input:SensorInput)=>{
         if(!action.checked&&el.matches('input[type="radio"],[role="radio"]'))throw new Error('unsupported_radio_uncheck');
       }
       if(action.type==='image_click'&&(!input.visual||JSON.stringify(rectangle(el))!==input.visual.rect))throw new Error('stale_capture');
-      if(action.type==='key'){if(!(el instanceof HTMLElement))throw new Error('wrong_target_kind');const focus=ownedCombobox(el)??el;focus.focus();if(activeElement()!==focus)throw new Error('focus_failed');}
+      if(!terminal&&action.type==='key'){if(!(el instanceof HTMLElement))throw new Error('wrong_target_kind');const focus=ownedCombobox(el)??el;focus.focus();if(activeElement()!==focus)throw new Error('focus_failed');}
       let editor:EditorLease|undefined;
-      if(action.type==='replace'||action.type==='fill'&&el instanceof HTMLElement&&el.isContentEditable){
+      if(!terminal&&(action.type==='replace'||action.type==='fill'&&el instanceof HTMLElement&&el.isContentEditable)){
         if(!(el instanceof HTMLElement)||!el.isContentEditable)throw new Error('wrong_target_kind');
         if(el.getAttribute('aria-readonly')==='true')throw new Error('field_readonly');
         ready(el,true);const value=editorText(el),start=action.type==='replace'?action.start:0,end=action.type==='replace'?action.end:value.length;
@@ -242,18 +276,29 @@ world.__taboraOperation=async(input:SensorInput)=>{
         el.focus();if(activeElement()!==el)throw new Error('focus_failed');
         const selection=document.getSelection();if(!selection)throw new Error('selection_unavailable');
         selection.removeAllRanges();selection.addRange(range);editor={value,expected,range:range.cloneRange()};
-      }else if(action.type==='fill'){if(!(el instanceof HTMLTextAreaElement)&&!(el instanceof HTMLInputElement&&['text','email','search','tel','url'].includes(el.type)))throw new Error('unsupported_native_field');ready(el,true);el.focus();el.select();if(activeElement()!==el)throw new Error('focus_failed');}
-      let initial=geometry(el),final=initial,stable=false;
+      }else if(!terminal&&action.type==='fill'){if(!(el instanceof HTMLTextAreaElement)&&!(el instanceof HTMLInputElement&&['text','email','search','tel','url'].includes(el.type)))throw new Error('unsupported_native_field');ready(el,true);el.focus();el.select();if(activeElement()!==el)throw new Error('focus_failed');}
+      const resolveSurface=()=>{
+        registry.resolve(action.targetId,true);
+        if(terminal)return readyTerminal(el,terminal);
+        ready(el);
+        return el;
+      };
+      let initial=geometry(resolveSurface()),final=initial,stable=false;
       for(let attempt=0;attempt<8;attempt++){
-        await renderFrames(1500,true);registry.resolve(action.targetId,true);ready(el);final=geometry(el);
+        await renderFrames(1500,true);final=geometry(resolveSurface());
         if(['x','y','width','height'].every(key=>Math.abs(initial[key as keyof typeof initial]-final[key as keyof typeof final])<=1)){stable=true;break;}
         if(attempt<7)initial=final;
       }
       if(!stable)throw new ExposureError('target_moved',{blockers:[],cause:'geometry_unstable',geometryStage:'settle',geometry:final,previousGeometry:initial,attempts:8,nextStep:'observe'});
-      const point=await waitExposedPoint(()=>registry.resolve(action.targetId,true).el,action.type==='image_click'?input.visual!.point:undefined);
+      const point=await waitExposedPoint(resolveSurface,action.type==='image_click'?input.visual!.point:undefined);
       const destination=action.type==='drag'?await waitExposedPoint(()=>registry.resolve(action.destinationId,true).el):undefined;
-      registry.resolve(action.targetId,true);ready(el);
-      state.native={id:crypto.randomUUID(),action,expires:Date.now()+15000,point,identity:writeIdentity(el),focus:['key','fill','replace'].includes(action.type)?activeElement()??undefined:undefined,editor};
+      resolveSurface();
+      if(terminal){
+        terminal.input.focus({preventScroll:true});
+        if(activeElement()!==terminal.input)throw new Error('focus_failed');
+      }
+      state.native={id:crypto.randomUUID(),action,expires:Date.now()+15000,point,identity:writeIdentity(el),
+        focus:terminal?.input??(['key','fill','replace'].includes(action.type)?activeElement()??undefined:undefined),editor,terminal};
       return {ok:true,leaseId:state.native.id,point,destination,expectedValue:editor?.expected};
     }
     return {ok:true,...await domAction(registry,action,input.allowedOrigins)};

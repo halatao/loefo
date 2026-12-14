@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {actionSchema,outcomePredicate,dialogSchema,type ExpectedDialog,type OutcomePredicate,type BrowserAction,type ObservationV2,type TargetV2} from '../capabilities.js';
+import {actionSchema,outcomePredicate,dialogSchema,terminalActionError,type ExpectedDialog,type OutcomePredicate,type BrowserAction,type ObservationV2,type TargetV2} from '../capabilities.js';
 import {PilotError,safeCode,safeErrorDetails,actionDiagnosticSchema,exactOrigin,type Binding,type BrowserProfile} from '../shared.js';
 import {DiagnosticBuffer} from '../diagnostic-buffer.js';
 import {enforceRecipe} from './policy.js';
@@ -163,9 +163,18 @@ export function createCapabilitySession(id:string,getBinding:()=>Binding|undefin
     if(name==='plan'){
       const action=actionSchema.parse(input.action);enforceRecipe(getPolicy(),['scroll','navigate'].includes(action.type)?'extract':'fill');const current=snapshots.get(String(input.frameId)),frame=await liveFrame(input.frameId);
       if(!current||current.documentId!==frame.documentId||input.stateVersion!==frame.documentId+':'+current.snapshotId)throw new PilotError('stale_snapshot');
-      if(!current.targets.some(t=>t.id===action.targetId))throw new PilotError('unobserved_target');
-      const target=current.targets.find(t=>t.id===action.targetId)!;if(['fill','key','replace','check','select'].includes(action.type)&&target.secret)throw new PilotError('sensitive_or_unsupported_field');
-      if(action.type==='drag'&&!current.targets.some(t=>t.id===action.destinationId))throw new PilotError('unobserved_target');
+      const target=current.targets.find(t=>t.id===action.targetId);
+      if(!target)throw new PilotError('unobserved_target');
+      if(['fill','key','replace','check','select'].includes(action.type)&&target.secret)throw new PilotError('sensitive_or_unsupported_field');
+      if(target.interactionSurface==='terminal'){
+        const problem=terminalActionError(action);
+        if(problem)throw new PilotError(problem);
+      }
+      if(action.type==='drag'){
+        const destination=current.targets.find(t=>t.id===action.destinationId);
+        if(!destination)throw new PilotError('unobserved_target');
+        if(destination.interactionSurface==='terminal')throw new PilotError('unsupported_terminal_action');
+      }
       let visual:{point:{x:number;y:number};rect:string}|undefined;
       if(action.type==='image_click'){
         const grant=visualGrant;if(input.frameId!==0||!grant||grant.id!==action.captureId||grant.expires<Date.now()||grant.documentId!==frame.documentId||grant.snapshotId!==current.snapshotId||grant.targetId!==action.targetId||action.x>=grant.width||action.y>=grant.height)throw new PilotError('stale_capture');
@@ -173,6 +182,8 @@ export function createCapabilitySession(id:string,getBinding:()=>Binding|undefin
       }
       const expect=input.expect?outcomePredicate.parse(input.expect):undefined;
       if(expect&&expect.type!=='url'&&!current.targets.some(t=>t.id===expect.targetId))throw new PilotError('unobserved_target');
+      if((expect?.type==='value'||expect?.type==='checked')&&
+        current.targets.some(t=>t.id===expect.targetId&&t.interactionSurface==='terminal'))throw new PilotError('unsupported_terminal_outcome');
       const dialog=input.dialog?dialogSchema.parse(input.dialog):undefined;if(dialog&&(action.type!=='click'||action.backend!=='native'))throw new PilotError('invalid_request');
       pending={id:crypto.randomUUID(),frameId:input.frameId,stateVersion:input.stateVersion,action,expires:Date.now()+60000,expect,timeoutMs:input.timeoutMs??3000,dialog,visual};return {actionId:pending.id,stateVersion:pending.stateVersion,action};
     }
@@ -197,7 +208,10 @@ export function createCapabilitySession(id:string,getBinding:()=>Binding|undefin
               const actual=await rootPoint(plan.frameId,prepared.point);if(Math.abs(point.x-actual.x)>2||Math.abs(point.y-actual.y)>2)throw new PilotError('target_moved',undefined,{blockers:[],cause:'geometry_unstable',geometryStage:'frame_transform',pointDelta:{...actual,previousX:point.x,previousY:point.y},phase:'actionability',dispatch:'not_sent',nextStep:'observe'});
             },plan.dialog,current.origin);inputMs=performance.now()-dispatching;
             if(result.dispatch==='sent'&&(plan.action.type==='check'||plan.action.type==='fill'||plan.action.type==='replace')){
-              try{const actual=await sensor(plan.frameId,{op:'native_finish',leaseId:prepared.leaseId});result.outcome=plan.action.type==='check'?(actual.checked===plan.action.checked?'verified':'failed'):(actual.value===(plan.action.type==='fill'?plan.action.value:prepared.expectedValue)?'verified':'unknown');}catch(error){result={...result,outcome:'unknown',code:error instanceof PilotError?error.code:'verification_failed'};}
+              try{
+                const actual=await sensor(plan.frameId,{op:'native_finish',leaseId:prepared.leaseId});
+                if(!actual.stream)result.outcome=plan.action.type==='check'?(actual.checked===plan.action.checked?'verified':'failed'):(actual.value===(plan.action.type==='fill'?plan.action.value:prepared.expectedValue)?'verified':'unknown');
+              }catch(error){result={...result,outcome:'unknown',code:error instanceof PilotError?error.code:'verification_failed'};}
             }
           }
         }else{

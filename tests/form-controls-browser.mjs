@@ -17,7 +17,35 @@ await build({entryPoints:['src/extension/sensor.ts'],outfile:path.join(extension
 const react=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';
 function App(){const [name,setName]=React.useState(''),[checked,setChecked]=React.useState(false);return <section><h1>Controlled form</h1><label>Name<input aria-label="Name" value={name} onChange={e=>setName(e.target.value)}/></label><label id="consent-label"><span className="sr"><input type="checkbox" aria-label="Consent" checked={checked} onChange={e=>setChecked(e.target.checked)}/></span><span className="indicator">Agree</span> <a href="#terms" onClick={()=>window.linkClicks++}>Terms</a></label><output id="model">{name}|{String(checked)}</output><button disabled={!name||!checked}>Submit</button></section>;}createRoot(document.getElementById('app')).render(<App/>);`,resolveDir:process.cwd(),sourcefile:'fixture.jsx',loader:'jsx'},bundle:true,write:false,format:'iife',platform:'browser'});
 const html=`<!doctype html><style>body{font:16px sans-serif;padding:30px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%)}label{display:block;padding:15px;width:400px}.indicator{display:inline-block;padding:10px;border:1px solid}input{padding:8px}dialog{width:550px}#cover{display:none;position:fixed;inset:0;background:#eee;z-index:999}</style><script>window.linkClicks=0</script><dialog open aria-modal="true" aria-label="Form"><div id="app"></div><label id="radio-label"><span class="sr"><input type="radio" aria-label="Radio" name="choice"></span>Radio choice</label><input aria-label="Other radio" type="radio" name="choice" checked><textarea aria-label="Notes">abcdef</textarea><label><span class="sr"><input aria-label="Disabled" type="checkbox" disabled></span>Disabled</label><label><span style="display:none"><input aria-label="Display hidden" type="checkbox"></span>Hidden</label><label><span class="sr" aria-hidden="true"><input aria-label="AX hidden" type="checkbox"></span>AX hidden</label><input class="sr" type="checkbox" aria-label="Unassociated"><label for="ambiguous">First</label><label for="ambiguous">Second</label><input id="ambiguous" class="sr" type="checkbox" aria-label="Ambiguous"><input type="password" aria-label="Password" value="fixture-only"><label inert><span class="sr"><input type="checkbox" aria-label="Inert"></span>Inert</label><label id="replace-label"><span class="sr"><input type="checkbox" aria-label="Rebound"></span>Rebound</label><div id="cover"></div></dialog><script src="/react.js"></script>`;
-const server=createServer((req,res)=>{res.setHeader('content-type',req.url==='/react.js'?'text/javascript':'text/html');res.end(req.url==='/react.js'?react.outputFiles[0].text:html);});
+const terminalHtml=`<!doctype html><title>xterm fixture</title><link rel="stylesheet" href="/xterm.css">
+<div id="shell"></div><p id="shell-status" role="status" aria-label="Terminal result">Waiting for explicit Enter</p>
+<div id="readonly-shell"></div><div id="private-shell"></div>
+<textarea class="xterm-helper-textarea" aria-label="Unrelated hidden field" style="opacity:0"></textarea>
+<script src="/xterm.js"></script><script>
+function makeTerminal(id,label){
+  const terminal=new Terminal({cols:42,rows:3});
+  terminal.open(document.getElementById(id));
+  terminal.textarea.setAttribute('aria-label',label);
+  return terminal;
+}
+const shell=makeTerminal('shell','Fixture terminal');
+globalThis.setTerminalScreenReaderMode=enabled=>{shell.options.screenReaderMode=enabled;};
+makeTerminal('readonly-shell','Read-only terminal').textarea.readOnly=true;
+makeTerminal('private-shell','Private terminal input').textarea.setAttribute('data-private','');
+globalThis.terminalData=[];
+// Test xterm's real input events with no backing shell or command execution.
+shell.onData(data=>{
+  globalThis.terminalData.push(data);
+  if(data===String.fromCharCode(13))document.querySelector('#shell-status').textContent='Explicit Enter received';
+});
+</script>`;
+const routes=new Map([
+  ['/react.js',['text/javascript',react.outputFiles[0].text]],
+  ['/terminal',['text/html',terminalHtml]],
+  ['/xterm.js',['text/javascript',await readFile('node_modules/@xterm/xterm/lib/xterm.js')]],
+  ['/xterm.css',['text/css',await readFile('node_modules/@xterm/xterm/css/xterm.css')]],
+]);
+const server=createServer((req,res)=>{const [type,body]=routes.get(req.url)??['text/html',html];res.setHeader('content-type',type);res.end(body);});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
 let context;const checks=[];const watchdog=setTimeout(()=>{console.error('Form fixture timed out');process.exit(1);},120000);
 try{
@@ -99,5 +127,89 @@ try{
   await call('execute');assert.equal(await page.evaluate(()=>window.saved),3);
   checks.push('legacy prepare/step survives malformed previews; V2 step dispatches once and executor mismatches do not dispatch');
   checks.push('panel-compatible execute without an explicit actionId consumes its legacy action once');
+
+  await page.goto(origin+'/terminal');
+  await other.setContent('<title>Foreground witness</title><textarea aria-label="Witness">untouched</textarea>');
+  await other.bringToFront();await other.getByRole('textbox').focus();
+  const witnessId=await worker.evaluate(async()=> (await chrome.tabs.query({active:true,currentWindow:true}))[0].id);
+  await worker.evaluate(()=>{globalThis.terminalActivations=[];chrome.tabs.onActivated.addListener(info=>globalThis.terminalActivations.push(info.tabId));});
+  assert.notEqual(witnessId,tabId);
+  await call('pin',{tabId});
+  const terminal=s=>find(s,'Fixture terminal'),data=()=>page.evaluate(()=>globalThis.terminalData);
+  observed=await state();
+  assert.equal(observed.interaction.tab.active,false);
+  assert.equal(terminal(observed).kind,'textbox');
+  assert.equal(terminal(observed).interactionSurface,'terminal');
+  assert.equal(terminal(observed).value,undefined);
+  assert.equal(find(observed,'Read-only terminal').readonly,true);
+  assert.equal(observed.snapshot.targets.filter(node=>node.interactionSurface==='terminal').length,2);
+  assert(!observed.snapshot.targets.some(node=>['Private terminal input','Unrelated hidden field'].includes(node.name)));
+  for(const [action,expected] of [
+    [{type:'fill',backend:'dom',value:'blocked'},'unsupported_terminal_action'],
+    [{type:'replace',backend:'native',start:0,end:0,text:'blocked'},'unsupported_terminal_action'],
+    [{type:'fill',backend:'native',value:'blocked\n'},'terminal_control_characters'],
+    [{type:'fill',backend:'native',value:'blocked\x1b'},'terminal_control_characters'],
+  ])await call('v2.plan',{frameId:0,stateVersion:observed.stateVersion,action:{...action,targetId:terminal(observed).id}},expected);
+
+  const readonlyTerminalPlan=await call('v2.plan',{frameId:0,stateVersion:observed.stateVersion,
+    action:{type:'fill',backend:'native',targetId:find(observed,'Read-only terminal').id,value:'blocked'}});
+  await call('v2.commit',{actionId:readonlyTerminalPlan.actionId,stateVersion:readonlyTerminalPlan.stateVersion},'field_readonly');
+
+  await page.locator('#shell .xterm').evaluate(wrapper=>{
+    const cover=document.createElement('div');cover.id='terminal-cover';
+    cover.style.cssText='position:absolute;inset:0;z-index:100;background:#eee';
+    wrapper.append(cover);
+  });
+  observed=await state();
+  const coveredTerminalPlan=await call('v2.plan',{frameId:0,stateVersion:observed.stateVersion,
+    action:{type:'fill',backend:'native',targetId:terminal(observed).id,value:'blocked'}});
+  const coveredTerminal=await call('v2.commit',{actionId:coveredTerminalPlan.actionId,stateVersion:coveredTerminalPlan.stateVersion},'target_obscured');
+  assert.equal(coveredTerminal.details.dispatch,'not_sent');
+  assert.equal(await page.locator('#shell textarea').evaluate(helper=>helper===document.activeElement),false);
+  await page.locator('#terminal-cover').evaluate(node=>node.remove());
+
+  await page.evaluate(()=>globalThis.setTerminalScreenReaderMode(true));
+  await page.locator('#shell .xterm-accessibility').waitFor({state:'attached'});
+  for(const action of [{type:'fill',backend:'native',value:'blocked'},{type:'key',key:'Enter'}]){
+    observed=await state();
+    const accessibleTerminalPlan=await call('v2.plan',{frameId:0,stateVersion:observed.stateVersion,
+      action:{...action,targetId:terminal(observed).id}});
+    await call('v2.commit',{actionId:accessibleTerminalPlan.actionId,stateVersion:accessibleTerminalPlan.stateVersion},'unsupported_terminal_mode');
+  }
+  assert.deepEqual(await data(),[]);
+  await page.evaluate(()=>globalThis.setTerminalScreenReaderMode(false));
+  await page.locator('#shell .xterm-accessibility').waitFor({state:'detached'});
+
+  observed=await state();
+  const staleTerminalPlan=await call('v2.plan',{frameId:0,stateVersion:observed.stateVersion,
+    action:{type:'fill',backend:'native',targetId:terminal(observed).id,value:'blocked'}});
+  await page.locator('#shell textarea').evaluate(helper=>{
+    globalThis.originalTerminalHelper=helper;
+    helper.replaceWith(helper.cloneNode(true));
+  });
+  await call('v2.commit',{actionId:staleTerminalPlan.actionId,stateVersion:staleTerminalPlan.stateVersion},'stale_reference');
+  await page.locator('#shell textarea').evaluate(helper=>{helper.replaceWith(globalThis.originalTerminalHelper);});
+  assert.deepEqual(await data(),[]);
+
+  const terminalText='background terminal text';
+  observed=await state();
+  const typed=await act(observed,{type:'fill',backend:'native',targetId:terminal(observed).id,value:terminalText});
+  assert.equal(typed.action.backend,'chrome_input');
+  assert.equal(typed.action.dispatch,'sent');
+  assert.equal(typed.action.outcome,'unverified');
+  assert.deepEqual(await data(),[terminalText]);
+  observed=await state();
+  const enterPlan=await call('v2.plan',{frameId:0,stateVersion:observed.stateVersion,
+    action:{type:'key',targetId:terminal(observed).id,key:'Enter'},
+    expect:{type:'text',targetId:find(observed,'Terminal result').id,contains:'Explicit Enter received'}});
+  const entered=await call('v2.commit',{actionId:enterPlan.actionId,stateVersion:enterPlan.stateVersion});
+  assert.equal(entered.readiness.state,'verified');
+  assert.deepEqual(await data(),[terminalText,'\r']);
+  assert.deepEqual(await worker.evaluate(async()=>({
+    active:(await chrome.tabs.query({active:true,currentWindow:true}))[0].id,activations:globalThis.terminalActivations,
+  })),{active:witnessId,activations:[]});
+  assert.equal(await other.getByRole('textbox').inputValue(),'untouched');
+  checks.push('xterm native text and explicit Enter work in an inactive tab without changing foreground input');
+  checks.push('terminal rejects private, read-only and replaced helpers, an obscured renderer, screen reader mode, DOM input, and pasted control characters');
   console.log(JSON.stringify({passed:true,checks,fixture:directory}));
 }finally{clearTimeout(watchdog);await context?.close();await new Promise(resolve=>server.close(resolve));}

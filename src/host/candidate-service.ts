@@ -5,7 +5,7 @@ import type {BrowserAction,ObservationV2} from '../capabilities.js';
 export function workflowChoices(snapshot:ObservationV2,workflow:z.infer<typeof workflowSchema>,readonly:boolean,rendered?:boolean){
   const operations:{description:string;action?:BrowserAction;read?:{targetId:string;format:string;offset:number;limit:number;row?:number;column?:number;operation?:string;decimal?:string;group?:string}}[]=[];
   for(const target of snapshot.targets){
-    if(!target.visible||target.disabled||target.secret)continue;
+    if(!target.visible||target.disabled||target.secret||target.interactionSurface==='terminal')continue;
     if(['table','grid','article','main','region','generic','img'].includes(target.kind))operations.push({description:`Read exact ${target.kind}: ${target.name}`.slice(0,300),read:{targetId:target.id,format:['table','grid'].includes(target.kind)?'rows':target.kind==='img'?'chart':'text',offset:0,limit:8000}});
     if(target.scrollable)operations.push({description:`Scroll ${target.name||target.kind} forward by one bounded page`,action:{type:'scroll',targetId:target.id,y:Math.max(1,Math.min(600,Math.floor((target.scroll?.viewportHeight??750)*.8))),x:0}});
     if(readonly){if(target.kind==='link'&&target.href)operations.push({description:`Navigate browser to observed link ${target.name} without invoking its click handler`,action:{type:'navigate',targetId:target.id}});continue;}
@@ -34,6 +34,6 @@ export function workflowChoices(snapshot:ObservationV2,workflow:z.infer<typeof w
     }
   }
   for(const read of workflow.reads??[]){const targets=snapshot.targets.filter(target=>target.name===read.name&&(!read.section||target.section===read.section)&&(!read.origin||snapshot.origin===read.origin));if(targets.length===1){const {name,section,origin,...parameters}=read;operations.unshift({description:`Read task-requested ${read.format}: ${name}`,read:{...parameters,targetId:targets[0].id,offset:0,limit:16000}});}}
-  if(!readonly&&workflow.nativeInput&&rendered!==false)for(const drag of workflow.drags??[]){const find=(spec:typeof drag.source)=>snapshot.targets.filter(target=>target.name===spec.name&&(!spec.section||target.section===spec.section)&&(!spec.origin||snapshot.origin===spec.origin)&&target.visible&&!target.disabled&&!target.secret),source=find(drag.source),destination=find(drag.destination);if(source.length===1&&destination.length===1)operations.unshift({description:`Drag ${source[0].name} to task-requested ${destination[0].name}`,action:{type:'drag',targetId:source[0].id,destinationId:destination[0].id}});}
+  if(!readonly&&workflow.nativeInput&&rendered!==false)for(const drag of workflow.drags??[]){const find=(spec:typeof drag.source)=>snapshot.targets.filter(target=>target.name===spec.name&&(!spec.section||target.section===spec.section)&&(!spec.origin||snapshot.origin===spec.origin)&&target.visible&&!target.disabled&&!target.secret&&target.interactionSurface!=='terminal'),source=find(drag.source),destination=find(drag.destination);if(source.length===1&&destination.length===1)operations.unshift({description:`Drag ${source[0].name} to task-requested ${destination[0].name}`,action:{type:'drag',targetId:source[0].id,destinationId:destination[0].id}});}
   return operations;
 }

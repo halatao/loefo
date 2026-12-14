@@ -26,6 +26,7 @@ export function legacyRecipes(call:(name:string,input:any)=>Promise<any>){
     }
     const result:PageTarget[]=[],formIds=new Set(targets.filter(target=>target.kind==='form').map(target=>target.id));
     for(const target of targets){
+      if(target.interactionSurface==='terminal')continue;
       let projected:PageTarget|undefined;
       if(target.kind==='form'&&(kind!=='login'||targets.some(t=>t.formId===target.id&&t.secret&&t.inputPurpose!=='one-time-code')))projected={id:target.id,kind:'form',name:target.name,fields:targets.filter(t=>t.formId===target.id&&['textbox','combobox','spinbutton'].includes(t.kind)).map(t=>t.name),contains:targets.filter(t=>t.formId===target.id&&t.kind==='button').map(t=>t.name)};
       else if(target.kind==='combobox'&&target.options)projected={id:target.id,kind:'select',name:target.name,options:target.options.map(o=>({...o,placeholder:!o.label})),disabled:target.disabled};
@@ -79,7 +80,7 @@ export function legacyRecipes(call:(name:string,input:any)=>Promise<any>){
     if(input.selectOptionIndex!==undefined){if(target.kind!=='combobox'||!target.options?.some(o=>o.index===input.selectOptionIndex&&!o.disabled))throw new PilotError('invalid_option');await commit({type:'select',targetId:target.id,indices:[input.selectOptionIndex]});return {ok:true,filled:1,verified:true,submitted:false};}
     if(!input.fields||!Object.keys(input.fields).length)throw new PilotError('invalid_fields');
     const writes=Object.entries(input.fields).map(([name,value])=>{
-      const matches=targets!.filter(t=>(t.formId===target.id||t.id===target.id)&&t.name===name&&!t.secret&&!t.disabled&&!t.readonly&&['textbox','combobox','spinbutton'].includes(t.kind));
+      const matches=targets!.filter(t=>(t.formId===target.id||t.id===target.id)&&t.name===name&&!t.secret&&!t.disabled&&!t.readonly&&t.interactionSurface!=='terminal'&&['textbox','combobox','spinbutton'].includes(t.kind));
       if(matches.length!==1)throw new PilotError('ambiguous_field');return {target:matches[0],value};
     });
     let filled=0;

@@ -148,6 +148,14 @@ saved its application model. Verify the website's save/send result separately.
 Native paragraph editors may normalize line breaks; a rendered-text mismatch
 returns `unknown` and never triggers automatic replay or DOM fallback.
 
+An interactive xterm is reported as a textbox with
+`interactionSurface:"terminal"`. Use native `fill` to type plain text on one line
+and a separate `key` action for Enter. The visible terminal is the target and
+Chrome sends input to its validated, focused helper. Terminal input is a stream,
+so verify the result with a separate observed output predicate or a fresh read.
+The terminal must be visible and in standard xterm mode. Native input is
+unavailable for terminals running in screen reader mode.
+
 ## Native input and images
 
 Chrome grants required `debugger` and `downloads` permissions at installation/update. The panel checks the actual grant and directs missing permissions to Chrome; `debugger` cannot be requested as optional.

@@ -59,6 +59,7 @@
     "@types/chrome": "^0.1.0",
     "@types/node": "^22.0.0",
     "@types/pngjs": "6.0.5",
+    "@xterm/xterm": "6.0.0",
     "esbuild": "^0.25.0",
     "playwright": "^1.55.0",
     "pngjs": "7.0.0",

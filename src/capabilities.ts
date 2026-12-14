@@ -17,6 +17,11 @@ export const actionSchema=z.discriminatedUnion('type',[
   z.object({type:z.literal('drag'),targetId:ref,destinationId:ref}).strict(),
 ]);
 export type BrowserAction=z.infer<typeof actionSchema>;
+export function terminalActionError(action:BrowserAction):string|undefined {
+  if(action.type==='key')return;
+  if(action.type!=='fill'||action.backend!=='native')return 'unsupported_terminal_action';
+  if(/[\p{Cc}\u2028\u2029]/u.test(action.value))return 'terminal_control_characters';
+}
 export const dialogSchema=z.object({type:z.enum(['alert','confirm']),message:z.string().min(1).max(1000),accept:z.boolean()}).strict();
 export type ExpectedDialog=z.infer<typeof dialogSchema>;
 export const outcomePredicate=z.discriminatedUnion('type',[
@@ -31,7 +36,7 @@ export const capabilityResult=z.object({schemaVersion:z.literal(2),capabilities:
 export type TargetV2={
   id:string;kind:string;role:string;name:string;description?:string;section?:string;recordKey?:string;
   disabled:boolean;readonly:boolean;visible:boolean;checked?:boolean|'mixed';expanded?:boolean;selected?:boolean;
-  interactionSurface?:'label';
+  interactionSurface?:'label'|'terminal';
   value?:string;inputType?:string;inputPurpose?:'username'|'current-password'|'new-password'|'one-time-code';secret?:boolean;accept?:string;multiple?:boolean;href?:string;clickable?:boolean;draggable?:boolean;submitter?:boolean;formValid?:boolean;
   options?:{index:number;label:string;selected:boolean;disabled:boolean}[];optionCount?:number;
   rowCount?:number;columnCount?:number;totalRows?:number;virtualized?:boolean;scrollable?:boolean;scroll?:{x:number;y:number;maxX:number;maxY:number;viewportWidth?:number;viewportHeight?:number};
